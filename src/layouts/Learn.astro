@@ -2,6 +2,7 @@
 import "katex/dist/katex.min.css";
 import initScript from "../scripts/theme-init.js?url";
 import transitionsScript from "../scripts/learn-transitions.js?url";
+import previewImage from "../assets/learn-preview.png?url";
 import "../styles/tokens.css";
 import "../styles/chrome.css";
 import "../styles/learn.css";
@@ -37,7 +38,7 @@ const {
   alert,
 } = Astro.props;
 
-const { siteUrl, blogUrl, learnStealth } = getConfig();
+const { siteUrl, blogUrl, learnUrl, learnStealth } = getConfig();
 // A stealth release: not indexed, followed or archived, and no preview card for a pasted link.
 const stealth = learnStealth !== "off";
 // The address the reader typed, not the route it was rewritten to (/learn/…).
@@ -69,7 +70,11 @@ const catalog = await getCatalogFor(viewer?.role, Astro.locals.allowLocal);
     {!stealth && <meta property="og:description" content={description} />}
     {!stealth && <meta property="og:type" content={current?.lecture ? "article" : "website"} />}
     {!stealth && canonical && <meta property="og:url" content={canonical} />}
-    {!stealth && <meta name="twitter:card" content="summary" />}
+    {!stealth && <meta property="og:image" content={new URL(previewImage, learnUrl).href} />}
+    {!stealth && <meta property="og:image:width" content="2400" />}
+    {!stealth && <meta property="og:image:height" content="1264" />}
+    {!stealth && <meta property="og:image:alt" content="Five books standing in a row, drawn in thin grey lines on black." />}
+    {!stealth && <meta name="twitter:card" content="summary_large_image" />}
   </head>
   <body>
     <a class="skip" href="#main">Skip to the content</a>

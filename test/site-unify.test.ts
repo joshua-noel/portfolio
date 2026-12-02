@@ -438,6 +438,13 @@ test("the stealth switch: off is today's behaviour, on hides Learn from search a
     const off = await server.request("learn", "GET", "/");
     assert.equal(off.headers["x-robots-tag"], undefined);
     assert.match(off.text, /<meta property="og:title"/);
+    // A pasted link shows the picture, from the lecture host itself.
+    const image = /<meta property="og:image" content="https:\/\/learn\.test(\/[^"]+\.png)"/.exec(off.text);
+    assert.ok(image, "a preview image at an absolute address on the lecture host");
+    const png = await server.request("learn", "GET", image[1]);
+    assert.equal(png.status, 200);
+    assert.match(String(png.headers["content-type"]), /^image\/png/);
+    assert.match(off.text, /<meta name="twitter:card" content="summary_large_image"/);
     assert.match((await server.request("site", "GET", "/")).text, /href="https:\/\/learn\.test\/"/);
     assert.match((await server.request("site", "GET", "/sitemap.xml")).text, /learn\.test/);
     assert.doesNotMatch((await server.request("learn", "GET", "/robots.txt")).text, /Disallow: \/\n/);
