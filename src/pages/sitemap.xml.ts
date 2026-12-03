@@ -21,16 +21,21 @@ export const GET: APIRoute = async () => {
   // A stealth release leaves the lecture host out of every sitemap.
   const showLearn = learnStealth === "off";
   // Crawlers are visitors: only what anyone may read goes in.
+  const lectures = (showLearn ? (await getCatalogFor(undefined)).lectures : []).filter(
+    (lecture) => !lecture.locked && !lecture.front.placeholder,
+  );
   const entries = [
     `<url><loc>${xml(siteUrl)}/</loc></url>`,
     `<url><loc>${xml(blogUrl)}/</loc></url>`,
     ...(showLearn ? [`<url><loc>${xml(learnUrl)}/</loc></url>`] : []),
-    ...(showLearn ? (await getCatalogFor(undefined)).lectures : [])
-      .filter((lecture) => !lecture.locked && !lecture.front.placeholder)
-      .map(
-        (lecture) =>
-          `<url><loc>${xml(`${learnUrl}/${lecture.course}/${lecture.slug}`)}</loc></url>`,
-      ),
+    // A course page is listed when the course has a lecture anyone may read.
+    ...[...new Set(lectures.map((lecture) => lecture.course))].map(
+      (course) => `<url><loc>${xml(`${learnUrl}/${course}`)}</loc></url>`,
+    ),
+    ...lectures.map(
+      (lecture) =>
+        `<url><loc>${xml(`${learnUrl}/${lecture.course}/${lecture.slug}`)}</loc></url>`,
+    ),
     ...listPublished().map(
       (post) =>
         `<url><loc>${xml(`${blogUrl}/${post.slug}`)}</loc><lastmod>${isoDate(post.updated_at)}</lastmod></url>`,
