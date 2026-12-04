@@ -43,6 +43,11 @@ export interface Config {
   learnUrl: string;
   /** The stealth release switch (PORTFOLIO_LEARN_STEALTH): see `parseStealth`. */
   learnStealth: Stealth;
+  /**
+   * Origin that serves lecture videos (PORTFOLIO_LEARN_MEDIA_ORIGIN): see
+   * `parseMediaOrigin`. Undefined when remote video is off.
+   */
+  learnMediaOrigin: string | undefined;
   siteHost: string;
   blogHost: string;
   learnHost: string;
@@ -69,6 +74,8 @@ export interface LoadOptions {
    * environment says, and absent (so false) under plain Node.
    */
   devServer?: boolean;
+  /** Where a rejected setting is reported, once: the default is the console. */
+  warn?: (message: string) => void;
 }
 
 const isLoopbackHost = (host: string): boolean =>
@@ -86,6 +93,81 @@ function contentDirs(env: Env): string[] {
     ? list.split(delimiter).filter((dir) => dir.trim() !== "")
     : [one ?? "content/learn"];
   return dirs.map((dir) => resolve(dir.trim()));
+}
+
+/**
+ * Where the lecture videos live: a public Cloudflare R2 bucket behind a custom
+ * domain, key `learn/<course>/<slug>.mp4`. Captions and posters are small and
+ * stay with the site.
+ */
+export const DEFAULT_MEDIA_ORIGIN = "https://media.noelejoshua.com";
+
+/**
+ * PORTFOLIO_LEARN_MEDIA_ORIGIN, read once at start. Unset is
+ * `DEFAULT_MEDIA_ORIGIN`; set but empty turns remote video off. A value must
+ * be a bare `https:` origin: no path, query, fragment or credentials. The dev
+ * server also accepts `http://127.0.0.1:<port>` and `http://localhost:<port>`
+ * so the setting can be tried on one machine. The value goes into the
+ * Content-Security-Policy, so anything else is treated as off (never as a
+ * guess) and `problem` says why. Returns the origin as a browser writes it
+ * (lower case, no trailing slash).
+ */
+export function parseMediaOrigin(
+  value: string | undefined,
+  { devServer = false }: { devServer?: boolean } = {},
+): { origin: string | undefined; problem?: string } {
+  if (value === undefined) return { origin: DEFAULT_MEDIA_ORIGIN };
+  const text = value.trim();
+  if (text === "") return { origin: undefined };
+  const off = (why: string) => ({
+    origin: undefined,
+    problem: `PORTFOLIO_LEARN_MEDIA_ORIGIN ignored, so remote video is off: ${why}`,
+  });
+  let url: URL;
+  try {
+    url = new URL(text);
+  } catch {
+    return off("it is not a URL");
+  }
+  if (url.username !== "" || url.password !== "" || text.includes("@")) {
+    return off("it has credentials");
+  }
+  if (url.pathname !== "/" || url.search !== "" || url.hash !== "" || /[?#]/.test(text)) {
+    return off("it must be an origin only, with no path, query or fragment");
+  }
+  const loopback =
+    devServer &&
+    url.protocol === "http:" &&
+    url.port !== "" &&
+    (url.hostname === "127.0.0.1" || url.hostname === "localhost");
+  if (url.protocol !== "https:" && !loopback) {
+    return off("it must be an https: origin");
+  }
+  // The host goes into a header: letters, digits, hyphens and dots only.
+  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)*$/.test(url.hostname)) {
+    return off("its host is not a plain host name");
+  }
+  return { origin: url.origin };
+}
+
+/** The setting as `env` gives it: an explicit empty value (or empty `_FILE`) is off, unset is the default. */
+function mediaOrigin(env: Env, devServer: boolean, warn: (message: string) => void): string | undefined {
+  const name = "PORTFOLIO_LEARN_MEDIA_ORIGIN";
+  const explicit = env[name] !== undefined || env[`${name}_FILE`] !== undefined;
+  const { origin, problem } = parseMediaOrigin(
+    explicit ? (readEnv(name, env) ?? "") : undefined,
+    { devServer },
+  );
+  if (problem) warn(problem);
+  return origin;
+}
+
+/** For the checker (`bin/check-learn.mjs`), which reads the same variable the server does. */
+export function readMediaOrigin(
+  env: Env = process.env,
+  warn: (message: string) => void = (message) => console.warn(message),
+): string | undefined {
+  return mediaOrigin(env, false, warn);
 }
 
 /**
@@ -108,7 +190,10 @@ export function parseStealth(value: string | undefined): Stealth {
 
 export function loadConfig(
   env: Env = process.env,
-  { devServer = import.meta.env?.DEV === true }: LoadOptions = {},
+  {
+    devServer = import.meta.env?.DEV === true,
+    warn = (message) => console.warn(message),
+  }: LoadOptions = {},
 ): Config {
   const missing: string[] = [];
   const require_ = (name: string): string => {
@@ -160,6 +245,7 @@ export function loadConfig(
     learnContentDirs: contentDirs(env),
     learnAllowLocal,
     learnStealth: parseStealth(readEnv("PORTFOLIO_LEARN_STEALTH", env)),
+    learnMediaOrigin: mediaOrigin(env, devServer, warn),
     dbPath: readEnv("PORTFOLIO_DB_PATH", env) ?? join(stateDir, "portfolio.db"),
     uploadsDir: readEnv("PORTFOLIO_UPLOADS_DIR", env) ?? join(stateDir, "uploads"),
     siteUrl: siteUrl.replace(/\/+$/, ""),

@@ -12,6 +12,7 @@ import {
   mayServeLocal,
   resolveRoute,
 } from "./lib/routing.ts";
+import { learnCsp } from "./lib/learn/csp.ts";
 
 // Post bodies may carry raw HTML (embeds), and the admin shares their origin.
 // Scripts on admin pages are therefore limited to our own bundles; the editor
@@ -29,52 +30,10 @@ const ADMIN_CSP = [
   "form-action 'self'",
 ].join("; ");
 
-// The lecture host serves text written outside this repository, so it gets the
-// tightest policy its pages can live with.
-//   script-src 'self'         our bundles only. No inline script anywhere: the
-//                             theme script is a file, and lecture HTML is
-//                             sanitised (src/lib/learn/sanitize.ts) as well.
-//   style-src 'self'          stylesheets are files.
-//   style-src-attr 'unsafe-inline'
-//                             the one relaxation. `style="..."` attributes are
-//                             needed by KaTeX's output (every formula is
-//                             positioned with them), the inline SVG diagrams'
-//                             presentation attributes, and the course cards'
-//                             `--cover` colours. An attribute cannot run code,
-//                             and the sanitisers strip `style` from anything an
-//                             author writes; only trusted generators emit it.
-//   img-src 'self' data:      posters and figures from here; `data:` for the
-//                             few inlined icons. No third-party image, so a
-//                             lecture cannot beacon to another server.
-//   media-src 'self'          the lecture video and its captions.
-//   font-src 'self' data:     KaTeX's fonts are ours; the bundler inlines the
-//                             smallest of them into the stylesheet as `data:`
-//                             URIs (a browser reported the violation). A font
-//                             cannot run code.
-//   connect-src               falls back to default-src: the search index is ours.
-//   frame-ancestors 'none'    nobody frames a lecture (with X-Frame-Options for
-//                             browsers that read only that).
-//   base-uri 'none', object-src 'none', form-action 'self'
-//                             no <base> to redirect relative links, no plugins,
-//                             and the only forms are this site's own sign-in.
-// The dev server (never the built one: `import.meta.env.DEV` is fixed when the
-// site is built) injects its stylesheets as <style> elements and talks to the
-// page over a websocket, so there, and only there, the policy allows both.
-// Without this `pnpm learn:dev` shows unstyled pages.
-const LEARN_CSP = [
-  "default-src 'self'",
-  "script-src 'self'",
-  import.meta.env.DEV ? "style-src 'self' 'unsafe-inline'" : "style-src 'self'",
-  "style-src-attr 'unsafe-inline'",
-  "img-src 'self' data:",
-  "media-src 'self'",
-  "font-src 'self' data:",
-  ...(import.meta.env.DEV ? ["connect-src 'self' ws:"] : []),
-  "frame-ancestors 'none'",
-  "base-uri 'none'",
-  "object-src 'none'",
-  "form-action 'self'",
-].join("; ");
+// The lecture host's policy, and what each directive is for, are in
+// src/lib/learn/csp.ts. It needs the configuration (the media origin), which a
+// build must not require, so it is made on first use, not when this loads.
+let learnPolicy: string | undefined;
 
 /**
  * One process serves every hostname. Routes live under src/pages/blog/ and
@@ -295,7 +254,8 @@ function seal(
   if (https) headers.set("Strict-Transport-Security", "max-age=31536000");
   if (isAdmin) headers.set("Content-Security-Policy", ADMIN_CSP);
   if (isLearn) {
-    headers.set("Content-Security-Policy", LEARN_CSP);
+    learnPolicy ??= learnCsp(getConfig().learnMediaOrigin, import.meta.env.DEV);
+    headers.set("Content-Security-Policy", learnPolicy);
     headers.set("X-Frame-Options", "DENY");
     // A stealth release (PORTFOLIO_LEARN_STEALTH) is not announced and not
     // discoverable: nothing from this host is indexed, followed or archived.

@@ -32,6 +32,7 @@
 import { existsSync } from "node:fs";
 import { basename, delimiter, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { readMediaOrigin } from "../src/lib/config.ts";
 import { loadCatalog } from "../src/lib/learn/catalog.ts";
 import { readContentDirs } from "../src/lib/learn/disk.ts";
 import { interactiveProblems } from "../src/lib/learn/interactive.ts";
@@ -124,12 +125,16 @@ const slugOfFile = (name) => /^\d{2}-(.*)\.md$/.exec(name)?.[1];
 const failed = new Set(); // lecture slugs that did not build
 const versionOne = new Map(); // course slug to how many of its lectures are version 1
 const good = [];
+// The same setting the server reads: a lecture whose mp4 is on the media origin has nothing to warn about.
+const remoteVideoOn = readMediaOrigin() !== undefined;
 for (const source of content.courses) {
   let courseOk = true;
+  let coursePublic = false;
   try {
     const split = splitFrontmatter(source.course.raw);
     const { front, issues } = readCourse(split.data, source.slug);
     if (!front) throw new LectureError(source.course.path, issues);
+    coursePublic = front.visibility === "public";
   } catch (error) {
     courseOk = false;
     const issues =
@@ -163,7 +168,7 @@ for (const source of content.courses) {
         source.slug,
         source.diagrams,
         source.media,
-        { shows: () => true, wordsAreErrors: true },
+        { shows: () => true, wordsAreErrors: true, remoteVideo: remoteVideoOn && coursePublic },
       );
       for (const text of lecture.warnings) add(source.slug, file.name, "warning", text);
       printWords(lecture.words, false);

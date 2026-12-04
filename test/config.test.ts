@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
-import { loadConfig, readEnv } from "../src/lib/config.ts";
+import { DEFAULT_MEDIA_ORIGIN, loadConfig, readEnv } from "../src/lib/config.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "portfolio-config-"));
 
@@ -161,6 +161,75 @@ test("trusted proxy hops default to one, and must be a small whole number", () =
     assert.throws(
       () => loadConfig({ ...base, PORTFOLIO_TRUSTED_PROXY_HOPS: bad }),
       /PORTFOLIO_TRUSTED_PROXY_HOPS/,
+      bad,
+    );
+  }
+});
+
+const mediaOf = (env: Record<string, string | undefined>, options: object = {}) => {
+  const warnings: string[] = [];
+  const origin = loadConfig({ ...base, ...env }, { warn: (m) => warnings.push(m), ...options })
+    .learnMediaOrigin;
+  return { origin, warnings };
+};
+
+test("the media origin defaults to the bucket's domain, and an empty value turns it off", () => {
+  assert.deepEqual(mediaOf({}), { origin: DEFAULT_MEDIA_ORIGIN, warnings: [] });
+  assert.equal(DEFAULT_MEDIA_ORIGIN, "https://media.noelejoshua.com");
+  assert.deepEqual(mediaOf({ PORTFOLIO_LEARN_MEDIA_ORIGIN: "" }), { origin: undefined, warnings: [] });
+  assert.deepEqual(mediaOf({ PORTFOLIO_LEARN_MEDIA_ORIGIN: "  " }), { origin: undefined, warnings: [] });
+  const file = join(dir, "media-origin");
+  writeFileSync(file, "https://cdn.example.com\n");
+  assert.equal(mediaOf({ PORTFOLIO_LEARN_MEDIA_ORIGIN_FILE: file }).origin, "https://cdn.example.com");
+});
+
+test("a media origin is an https origin; a trailing slash is trimmed", () => {
+  for (const [given, origin] of [
+    ["https://media.example.com", "https://media.example.com"],
+    ["https://media.example.com/", "https://media.example.com"],
+    ["  https://Media.Example.com  ", "https://media.example.com"],
+    ["https://media.example.com:8443", "https://media.example.com:8443"],
+  ]) {
+    assert.deepEqual(mediaOf({ PORTFOLIO_LEARN_MEDIA_ORIGIN: given }), { origin, warnings: [] }, given);
+  }
+});
+
+test("anything else is off, and said once", () => {
+  for (const bad of [
+    "https://media.example.com/learn",
+    "https://media.example.com//",
+    "https://media.example.com/?x=1",
+    "https://media.example.com?x=1",
+    "https://media.example.com/#top",
+    "http://media.example.com",
+    "https://user:pass@media.example.com",
+    "https://user@media.example.com",
+    "https://media.example.com;script-src *",
+    "https://*.example.com",
+    "ftp://media.example.com",
+    "media.example.com",
+    "not a url",
+    "//media.example.com",
+  ]) {
+    const { origin, warnings } = mediaOf({ PORTFOLIO_LEARN_MEDIA_ORIGIN: bad });
+    assert.equal(origin, undefined, bad);
+    assert.equal(warnings.length, 1, bad);
+    assert.match(warnings[0]!, /PORTFOLIO_LEARN_MEDIA_ORIGIN ignored, so remote video is off/, bad);
+  }
+});
+
+test("plain http to a loopback address with a port is for the dev server only", () => {
+  const value = { PORTFOLIO_LEARN_MEDIA_ORIGIN: "http://127.0.0.1:4343" };
+  assert.equal(mediaOf(value, { devServer: true }).origin, "http://127.0.0.1:4343");
+  assert.equal(
+    mediaOf({ PORTFOLIO_LEARN_MEDIA_ORIGIN: "http://localhost:4343/" }, { devServer: true }).origin,
+    "http://localhost:4343",
+  );
+  assert.equal(mediaOf(value, { devServer: false }).origin, undefined);
+  for (const bad of ["http://127.0.0.1", "http://192.168.1.5:4343", "http://media.example.com:4343"]) {
+    assert.equal(
+      mediaOf({ PORTFOLIO_LEARN_MEDIA_ORIGIN: bad }, { devServer: true }).origin,
+      undefined,
       bad,
     );
   }

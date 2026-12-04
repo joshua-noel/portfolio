@@ -37,12 +37,14 @@ The lecture site reads courses from a folder, laid out as the lecture contract (
     course.md                      shelf, order, visibility, cover, a paragraph
     NN-<lecture-slug>.md           one lecture; NN is its order
     NN-<lecture-slug>.script.md    video script (the site ignores it)
-    NN-<lecture-slug>.mp4, .vtt    video and captions, if video: true
+    NN-<lecture-slug>.mp4, .vtt    video and captions, if video: true (the mp4 may live on the media origin instead)
     NN-<lecture-slug>.poster.png   optional poster image (png or jpg)
     diagrams/NN-<name>.svg
 ```
 
 `PORTFOLIO_LEARN_CONTENT_DIRS` (or `PORTFOLIO_LEARN_CONTENT_DIR` for one folder) names where. It is read at run time and reloaded within a second of a file changing, so a lecture can be edited without a restart. When neither is set, the site serves the sample lectures in `content/learn/`, which ship in the package.
+
+Video, in two places. Captions (`.vtt`) and the poster are small and always sit beside the lecture; the site serves them from its own origin (`/media/<course>/<slug>.vtt`, `.poster.png`), so the `<track>` needs no CORS. The mp4 is large, so it may instead live in a public bucket (Cloudflare R2) behind the media origin, at the key `learn/<course>/<slug>.mp4` (by slug, never by the `NN-` number). A lecture shows a player when it says `video: true`, its `.vtt` is beside it, and either the `.mp4` is beside it (served by the site, as above; this wins, so a checkout that has the files plays them without the network) or the media origin is on and the lecture may use it. The bucket is public, so the media origin is used only when **both the lecture's and the course's `visibility` are `public`**; a lecture of any other visibility needs its mp4 beside it, where the site checks who asks, and without one it has no player and the checker warns. The origin is `PORTFOLIO_LEARN_MEDIA_ORIGIN`: unset it is `https://media.noelejoshua.com`; set but empty it turns remote video off; otherwise it must be an `https:` origin with no path, query or credentials (a trailing `/` is trimmed). Anything else is ignored, so remote video is off, and logged once. The dev server also accepts `http://127.0.0.1:<port>` and `http://localhost:<port>` for trying it on one machine. The Content-Security-Policy of the lecture host then reads `media-src 'self' <origin>`: that one origin, no wildcard, and no other directive changes.
 
 Each lecture is four `#` sections, Tip, Waterline, Deep and Abyss, and the site shows them as four depths. Every layer is in the page and `<html data-depth>` picks which are shown, so `?depth=deep` works without JavaScript and the switch in the browser only changes that attribute and the URL. At Deep and Abyss the layers add to the Waterline, and Check yourself and References stay last. The reader's last choice is remembered in `localStorage`. The elements:
 
@@ -53,7 +55,7 @@ Each lecture is four `#` sections, Tip, Waterline, Deep and Abyss, and the site 
 | `<details><summary>Q?</summary>A</details>`         | a question whose answer is hidden until asked                             |
 | `[Transformer]`                                     | a link to that source in References, which the site builds from `sources` |
 | `> **Note.**`, `> **Common mistake.**`              | a callout                                                                 |
-| `video: true`                                       | a player with captions, if the `.mp4` and `.vtt` are there                |
+| `video: true`                                       | a player, if the `.vtt` and an `.mp4` are there (see above)               |
 
 A course may name one hue as its alert hue, `alert: c1` to `alert: c6` in `course.md` (optional; the loader and `bin/check-learn.mjs` refuse any other value). The lecture and course pages carry it as `data-alert` on `<html>`, and `learn.css` then draws that hue as the alert rose (`--alert`) on that course's pages only, interactive diagrams included. By default `--c6` is a green, so a hue never means "bad" unless its course says so (`agent-systems` and `inference-and-serving` use `c6`).
 
@@ -162,6 +164,7 @@ the value, which is how secrets arrive from sops or systemd's
 | `PORTFOLIO_BLOG_URL`            | —                    | required; blog origin |
 | `PORTFOLIO_LEARN_URL`           | —                    | required; lectures    |
 | `PORTFOLIO_LEARN_CONTENT_DIR`   | `content/learn`      | the lecture folder    |
+| `PORTFOLIO_LEARN_MEDIA_ORIGIN`  | `https://media.noelejoshua.com` | origin of lecture videos; empty turns it off |
 | `PORTFOLIO_ADMIN_PASSWORD_HASH` | —                    | required; see below   |
 | `PORTFOLIO_ADMIN_USERNAME`      | `admin`              |                       |
 | `PORTFOLIO_HOST`                | `127.0.0.1`          |                       |

@@ -123,8 +123,15 @@ export interface SectionWords {
 
 /** The files beside a lecture that the site serves, as found on disk. */
 export interface Media {
+  /** The mp4 is beside the lecture; the site serves it. */
   video: boolean;
   captions: boolean;
+  /**
+   * The mp4 is on the media origin instead (see `BuildOptions.remoteVideo`):
+   * the lecture says `video: true`, has its captions, has no mp4 beside it and
+   * may use a public bucket. A local mp4 always wins, so this is then false.
+   */
+  remote: boolean;
   /** File name of a poster image, if one exists. */
   poster?: string;
 }
@@ -151,6 +158,10 @@ export interface Lecture {
   /** Things worth saying that do not fail the build. */
   warnings: string[];
 }
+
+/** Whether the lecture page shows a player: it says so, has captions, and has an mp4 either here or on the media origin. */
+export const hasVideo = (lecture: Lecture): boolean =>
+  lecture.front.video && lecture.media.captions && (lecture.media.video || lecture.media.remote);
 
 /** A source file as the loaders hand it over. */
 export interface SourceFile {
@@ -544,6 +555,13 @@ export interface BuildOptions {
    * not served because of its length helps no one.
    */
   wordsAreErrors?: boolean;
+  /**
+   * Whether the media origin is on and the lecture's course is public. A
+   * lecture with no mp4 beside it then plays from the origin, but only if its
+   * own visibility is `public` as well: the bucket is public, so a video of
+   * anything else must stay beside the lecture, where the site checks who asks.
+   */
+  remoteVideo?: boolean;
 }
 
 /**
@@ -579,7 +597,7 @@ async function buildLectureUnguarded(
   course: string,
   diagrams: Diagrams,
   media: ReadonlySet<string>,
-  { shows, wordsAreErrors = false }: BuildOptions,
+  { shows, wordsAreErrors = false, remoteVideo = false }: BuildOptions,
 ): Promise<Lecture> {
   const fail = (...issues: string[]): never => {
     throw new LectureError(file.path, issues);
@@ -599,6 +617,12 @@ async function buildLectureUnguarded(
   const poster = ["png", "jpg"]
     .map((ext) => `${stem}.poster.${ext}`)
     .find((name) => media.has(name));
+  const here = media.has(`${stem}.mp4`);
+  const captions = media.has(`${stem}.vtt`);
+  // The bucket is public: only a public lecture of a public course may be
+  // there (`remoteVideo` is the course's half). Anything else keeps its mp4
+  // beside it, served by the site after it has checked who is asking.
+  const mayBeRemote = remoteVideo && front.visibility === "public";
   const lecture: Lecture = {
     course,
     slug: front.slug,
@@ -611,18 +635,24 @@ async function buildLectureUnguarded(
     text: "",
     words: [],
     media: {
-      video: media.has(`${stem}.mp4`),
-      captions: media.has(`${stem}.vtt`),
+      video: here,
+      captions,
+      remote: front.video && captions && !here && mayBeRemote,
       ...(poster ? { poster } : {}),
     },
     warnings: [],
   };
-  if (front.video && !(lecture.media.video && lecture.media.captions)) {
+  if (front.video && !hasVideo(lecture)) {
     lecture.warnings.push(
-      `video: true, but ${stem}.mp4 and ${stem}.vtt are not both there yet`,
+      mayBeRemote && !here
+        ? `video: true, but ${stem}.vtt is not there yet`
+        : `video: true, but ${stem}.mp4 and ${stem}.vtt are not both there yet` +
+            (remoteVideo && !here
+              ? ` (the media origin is public, so the mp4 of a ${front.visibility} lecture must sit beside it)`
+              : ""),
     );
   }
-  if (!front.video && lecture.media.video) {
+  if (!front.video && here) {
     lecture.warnings.push(`${stem}.mp4 exists but the front matter says video: false`);
   }
   if (!render) return lecture;

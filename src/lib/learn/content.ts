@@ -10,6 +10,8 @@ export interface StoreOptions {
   dirs: readonly string[];
   /** Whether `local` content is loaded at all (the configuration's switch). */
   allowLocal: boolean;
+  /** Whether the media origin is on (`Config.learnMediaOrigin`): see `LoadOptions.remoteVideo`. */
+  remoteVideo?: boolean;
   signature?: (dirs: readonly string[]) => string;
   load?: (dirs: readonly string[], allowLocal: boolean) => Promise<Catalog>;
   recheckMs?: number;
@@ -43,9 +45,10 @@ export function createCatalogStore(options: StoreOptions): CatalogStore {
   const {
     dirs,
     allowLocal: loadLocal,
+    remoteVideo = false,
     signature = contentSignature,
     load = (folders, local) =>
-      loadCatalog(readContentDirs(folders), { allowLocal: local, lenient: true }),
+      loadCatalog(readContentDirs(folders), { allowLocal: local, lenient: true, remoteVideo }),
     recheckMs = RECHECK_MS,
     log = (message) => console.error(message),
   } = options;
@@ -135,8 +138,12 @@ let store: CatalogStore | undefined;
  */
 export function getCatalogFor(role: unknown, allowLocal = false): Promise<Catalog> {
   if (!store) {
-    const { learnContentDirs, learnAllowLocal } = getConfig();
-    store = createCatalogStore({ dirs: learnContentDirs, allowLocal: learnAllowLocal });
+    const { learnContentDirs, learnAllowLocal, learnMediaOrigin } = getConfig();
+    store = createCatalogStore({
+      dirs: learnContentDirs,
+      allowLocal: learnAllowLocal,
+      remoteVideo: learnMediaOrigin !== undefined,
+    });
   }
   return store.get(role, allowLocal);
 }

@@ -158,7 +158,7 @@ test("a locked stub carries nothing but its place, title, promise and visibility
     assert.deepEqual(lecture.toc, []);
     assert.equal(lecture.text, "");
     assert.equal(lecture.file, "");
-    assert.deepEqual(lecture.media, { video: false, captions: false });
+    assert.deepEqual(lecture.media, { video: false, captions: false, remote: false });
     assert.equal(course.dir, "", "no path of the server's disk");
     assert.equal(course.introHtml, "");
     // Nothing in the whole catalog of a visitor mentions a locked secret.
