@@ -1,7 +1,7 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { request as httpRequest } from "node:http";
-import { mkdirSync, mkdtempSync, readdirSync, truncateSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, truncateSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { OWNER, build, start, type Response, type Server } from "./helpers/server.ts";
@@ -497,5 +497,147 @@ test("a lecture over the size limit is refused with a log line, and the host sta
     assert.match(s.stderr(), /02-huge\.md.*(over|limit)/is);
   } finally {
     await s.stop();
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Video from the media origin
+
+/** A public course `rv` and a members course `rvm`, with the video files each lecture has. */
+function writeVideoLibrary(root: string): void {
+  const lectures: [string, number, string, string, string[]][] = [
+    // [course, order, slug, visibility, files beside it]
+    ["rv", 1, "remote-pub", "public", ["vtt", "poster.png"]],
+    ["rv", 2, "local-pub", "public", ["mp4", "vtt"]],
+    ["rv", 3, "no-captions", "public", []],
+    ["rv", 4, "remote-mem", "members", ["vtt"]],
+    ["rvm", 1, "in-locked-course", "public", ["vtt"]],
+  ];
+  for (const [course, visibility, shelfOrder] of [
+    ["rv", "public", 3],
+    ["rvm", "members", 4],
+  ] as const) {
+    const dir = join(root, course);
+    mkdirSync(join(dir, "diagrams"), { recursive: true });
+    writeFileSync(join(dir, "diagrams", "01-d.svg"), DIAGRAM);
+    writeFileSync(
+      join(dir, "course.md"),
+      courseMarkdown(course, "special", shelfOrder, visibility, "CNRYVIDEO"),
+    );
+  }
+  for (const [course, order, slug, visibility, files] of lectures) {
+    const dir = join(root, course);
+    const stem = `${String(order).padStart(2, "0")}-${slug}`;
+    writeFileSync(
+      join(dir, `${stem}.md`),
+      lectureMarkdown(course, { order, slug, title: `Lecture ${slug}`, visibility, secret: "CNRYVIDEO" }),
+    );
+    for (const ext of files) writeFileSync(join(dir, `${stem}.${ext}`), `${ext} of ${stem}`);
+  }
+}
+
+const sourceOf = (html: string): string | undefined => /<source[^>]*\ssrc="([^"]*)"/.exec(html)?.[1];
+const downloadOf = (html: string): string | undefined =>
+  /<a[^>]*href="([^"]*)"[^>]*>\s*Download it/.exec(html)?.[1];
+
+test("a public lecture with no mp4 beside it plays from the media origin; captions and poster stay here", async () => {
+  const root = mkdtempSync(join(tmpdir(), "portfolio-sweep-video-"));
+  writeVideoLibrary(root);
+  // The same state, so the sessions made above are good here.
+  const remote = await start({ out, contentDirs: [root], stateDir: server.stateDir });
+  try {
+    const page = await remote.request("learn", "GET", "/rv/remote-pub");
+    assert.equal(page.status, 200);
+    const origin = "https://media.noelejoshua.com";
+    assert.equal(sourceOf(page.text), `${origin}/learn/rv/remote-pub.mp4`);
+    assert.equal(downloadOf(page.text), `${origin}/learn/rv/remote-pub.mp4`);
+    assert.ok(page.text.includes(`src="/media/rv/remote-pub.vtt"`));
+    assert.ok(page.text.includes(`poster="/media/rv/remote-pub.poster.png"`));
+    assert.doesNotMatch(page.text, /\/media\/rv\/\d\d-/, "by slug, never by number");
+    assert.match(
+      String(page.headers["content-security-policy"]),
+      /(^|; )media-src 'self' https:\/\/media\.noelejoshua\.com(;|$)/,
+    );
+
+    // The site has no such file, and says so; the small files are still its own.
+    assert.equal((await remote.request("learn", "GET", "/media/rv/remote-pub.mp4")).status, 404);
+    const vtt = await remote.request("learn", "GET", "/media/rv/remote-pub.vtt");
+    assert.equal(vtt.status, 200);
+    assert.equal(vtt.text, "vtt of 01-remote-pub");
+    assert.equal((await remote.request("learn", "GET", "/media/rv/remote-pub.poster.png")).status, 200);
+
+    // An mp4 beside the lecture wins: it plays without the network.
+    const local = await remote.request("learn", "GET", "/rv/local-pub");
+    assert.equal(sourceOf(local.text), "/media/rv/local-pub.mp4");
+    assert.equal(downloadOf(local.text), "/media/rv/local-pub.mp4");
+    assert.equal((await remote.request("learn", "GET", "/media/rv/local-pub.mp4")).text, "mp4 of 02-local-pub");
+
+    // No captions: no player at all.
+    assert.doesNotMatch((await remote.request("learn", "GET", "/rv/no-captions")).text, /<video/);
+
+    // The bucket is public, so a members lecture, or a public one in a members course,
+    // is not played from it, even for a reader who may open it.
+    for (const path of ["/rv/remote-mem", "/rvm/in-locked-course"]) {
+      const res = await remote.request("learn", "GET", path, { cookie: sessions.member });
+      assert.equal(res.status, 200, path);
+      assert.doesNotMatch(res.text, /<video|media\.noelejoshua\.com/, path);
+    }
+  } finally {
+    await remote.stop();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("with the media origin off, or invalid, nothing plays from it and the policy stays 'self'", async () => {
+  const root = mkdtempSync(join(tmpdir(), "portfolio-sweep-video-"));
+  writeVideoLibrary(root);
+  try {
+    for (const value of ["", "https://media.example.com/learn", "http://media.example.com"]) {
+      const s = await start({
+        out,
+        contentDirs: [root],
+        env: { PORTFOLIO_LEARN_MEDIA_ORIGIN: value },
+      });
+      try {
+        const page = await s.request("learn", "GET", "/rv/remote-pub");
+        assert.equal(page.status, 200, value);
+        assert.doesNotMatch(page.text, /<video/, value);
+        assert.match(String(page.headers["content-security-policy"]), /(^|; )media-src 'self'(;|$)/, value);
+        // The local mp4 plays as before.
+        assert.equal(sourceOf((await s.request("learn", "GET", "/rv/local-pub")).text), "/media/rv/local-pub.mp4");
+        const logged = s.stderr().match(/PORTFOLIO_LEARN_MEDIA_ORIGIN ignored/g) ?? [];
+        assert.equal(logged.length, value === "" ? 0 : 1, `${value}: logged once, or not at all when off on purpose`);
+      } finally {
+        await s.stop();
+      }
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("under the private stealth release nothing plays from the public bucket", async () => {
+  const root = mkdtempSync(join(tmpdir(), "portfolio-sweep-video-"));
+  writeVideoLibrary(root);
+  // The same state, so the member's session is good here; the origin is the default.
+  const hidden = await start({
+    out,
+    contentDirs: [root],
+    stateDir: server.stateDir,
+    env: { PORTFOLIO_LEARN_STEALTH: "private" },
+  });
+  try {
+    const page = await hidden.request("learn", "GET", "/rv/remote-pub", { cookie: sessions.member });
+    assert.equal(page.status, 200);
+    assert.doesNotMatch(page.text, /<video|media\.noelejoshua\.com/);
+    assert.match(String(page.headers["content-security-policy"]), /(^|; )media-src 'self'(;|$)/);
+    assert.doesNotMatch(String(page.headers["content-security-policy"]), /noelejoshua/);
+    // What sits beside a lecture still plays, behind the account.
+    const local = await hidden.request("learn", "GET", "/rv/local-pub", { cookie: sessions.member });
+    assert.equal(sourceOf(local.text), "/media/rv/local-pub.mp4");
+    assert.equal((await hidden.request("learn", "GET", "/rv/local-pub")).status === 200, false, "an account is needed");
+  } finally {
+    await hidden.stop();
+    rmSync(root, { recursive: true, force: true });
   }
 });

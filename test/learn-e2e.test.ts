@@ -1368,7 +1368,7 @@ test("the design page for the books is a route of the dev server only: a build h
 
 const LEARN_CSP =
   "default-src 'self'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; " +
-  "img-src 'self' data:; media-src 'self'; font-src 'self' data:; frame-ancestors 'none'; " +
+  "img-src 'self' data:; media-src 'self' https://media.noelejoshua.com; font-src 'self' data:; frame-ancestors 'none'; " +
   "base-uri 'none'; object-src 'none'; form-action 'self'";
 
 function assertSealed(res: Response, where: string): void {

@@ -10,6 +10,7 @@ import {
   neighbours,
 } from "../../../lib/learn/catalog.ts";
 import { getCatalogFor } from "../../../lib/learn/content.ts";
+import { hasVideo } from "../../../lib/learn/lecture.ts";
 import { whyLocked } from "../../../lib/access.ts";
 
 const { learnUrl } = getConfig();
@@ -79,9 +80,7 @@ const prerequisites = lecture
           )}
         </header>
 
-        {lecture.front.video && lecture.media.video && lecture.media.captions && (
-          <Video lecture={lecture} />
-        )}
+        {hasVideo(lecture) && <Video lecture={lecture} />}
 
         <article class="prose" aria-label={lecture.front.title} set:html={lecture.html} />
 

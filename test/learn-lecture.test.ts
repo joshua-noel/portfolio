@@ -12,6 +12,7 @@ import {
 import { readContentDir } from "../src/lib/learn/disk.ts";
 import {
   buildLecture,
+  hasVideo,
   checkDiagram,
   type BuildOptions,
   LectureError,
@@ -437,9 +438,79 @@ test("video files are found beside the lecture, and a missing one is a warning",
   assert.deepEqual(found.media, {
     video: true,
     captions: true,
+    remote: false,
     poster: "01-a-lecture.poster.png",
   });
   assert.deepEqual(found.warnings, []);
+  assert.equal(hasVideo(found), true);
+});
+
+/** A `video: true` lecture of the given visibility, built with the given files beside it. */
+async function videoOf(
+  files: string[],
+  { remoteVideo, visibility = "public" }: { remoteVideo?: boolean; visibility?: string } = {},
+) {
+  const source = lecture();
+  source.raw = source.raw
+    .replace("video: false", "video: true")
+    .replace("visibility: public", `visibility: ${visibility}`);
+  const built = await buildLecture(source, "c", DIAGRAMS, new Set(files), {
+    ...PUBLIC,
+    remoteVideo,
+  });
+  return { media: built.media, warnings: built.warnings.join(), playable: hasVideo(built) };
+}
+
+test("a public lecture with no mp4 beside it plays from the media origin; a local mp4 wins", async () => {
+  const remote = await videoOf(["01-a-lecture.vtt"], { remoteVideo: true });
+  assert.deepEqual(remote.media, { video: false, captions: true, remote: true });
+  assert.equal(remote.playable, true);
+  assert.equal(remote.warnings, "");
+
+  const both = await videoOf(["01-a-lecture.mp4", "01-a-lecture.vtt"], { remoteVideo: true });
+  assert.deepEqual(both.media, { video: true, captions: true, remote: false });
+  assert.equal(both.playable, true);
+});
+
+test("with the media origin off, a video needs its mp4 beside it", async () => {
+  for (const remoteVideo of [false, undefined]) {
+    const off = await videoOf(["01-a-lecture.vtt"], { remoteVideo });
+    assert.equal(off.media.remote, false);
+    assert.equal(off.playable, false);
+    assert.match(off.warnings, /01-a-lecture\.mp4 and 01-a-lecture\.vtt are not both there yet/);
+  }
+});
+
+test("captions are always needed, remote or not", async () => {
+  for (const files of [[], ["01-a-lecture.mp4"]]) {
+    const result = await videoOf(files, { remoteVideo: true });
+    assert.equal(result.playable, false, files.join());
+    assert.equal(result.media.remote, false, files.join());
+    assert.match(result.warnings, /01-a-lecture\.vtt/, files.join());
+  }
+});
+
+test("the bucket is public: only a public lecture may play from it", async () => {
+  for (const visibility of ["members", "friends", "local"]) {
+    const result = await videoOf(["01-a-lecture.vtt"], { remoteVideo: true, visibility });
+    assert.equal(result.media.remote, false, visibility);
+    assert.equal(result.playable, false, visibility);
+    assert.match(result.warnings, /must sit beside it/, visibility);
+    // Beside the lecture, the site serves it after checking who asks.
+    const local = await videoOf(["01-a-lecture.mp4", "01-a-lecture.vtt"], { remoteVideo: true, visibility });
+    assert.equal(local.playable, true, visibility);
+  }
+});
+
+test("a lecture that does not say video: true is not played from the origin", async () => {
+  const source = lecture();
+  const built = await buildLecture(source, "c", DIAGRAMS, new Set(["01-a-lecture.vtt"]), {
+    ...PUBLIC,
+    remoteVideo: true,
+  });
+  assert.equal(built.media.remote, false);
+  assert.equal(hasVideo(built), false);
+  assert.deepEqual(built.warnings, []);
 });
 
 

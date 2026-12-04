@@ -136,6 +136,7 @@ export async function start(options: {
     "PORTFOLIO_TRUSTED_PROXY_HOPS",
     "PORTFOLIO_HOST",
     "PORTFOLIO_DB_PATH",
+    "PORTFOLIO_LEARN_MEDIA_ORIGIN",
   ]) {
     if (options.env?.[name] === undefined) delete env[name];
   }

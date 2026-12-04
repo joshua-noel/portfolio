@@ -99,6 +99,12 @@ export interface LoadOptions {
    * default, for the checker and tests) throws at the first bad file.
    */
   lenient?: boolean;
+  /**
+   * Whether the media origin is on (`Config.learnMediaOrigin`). Only the
+   * lectures of a `public` course may then play from it, and of those only
+   * the `public` ones: see `BuildOptions.remoteVideo`.
+   */
+  remoteVideo?: boolean;
 }
 
 /**
@@ -111,7 +117,7 @@ export async function loadCatalog(
   content: Content,
   options: LoadOptions,
 ): Promise<Catalog> {
-  const { allowLocal, repository = false, lenient = false } = options;
+  const { allowLocal, repository = false, lenient = false, remoteVideo = false } = options;
   const issues: string[] = [];
   // Files that could not be loaded, when `lenient`: reported, never served.
   const problems: string[] = [...(content.problems ?? [])];
@@ -182,6 +188,7 @@ export async function loadCatalog(
       try {
         lecture = await buildLecture(file, front.slug, source.diagrams, source.media, {
           shows: (visibility) => visibility !== "local" || allowLocal,
+          remoteVideo: remoteVideo && front.visibility === "public",
         });
       } catch (error) {
         if (!lenient) throw error;
@@ -347,7 +354,7 @@ function lockedLecture(lecture: Lecture): Lecture {
     objectivesHtml: [],
     toc: [],
     text: "",
-    media: { video: false, captions: false },
+    media: { video: false, captions: false, remote: false },
     warnings: [],
   };
 }
