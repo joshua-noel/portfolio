@@ -45,7 +45,8 @@ export interface Config {
   learnStealth: Stealth;
   /**
    * Origin that serves lecture videos (PORTFOLIO_LEARN_MEDIA_ORIGIN): see
-   * `parseMediaOrigin`. Undefined when remote video is off.
+   * `parseMediaOrigin`. Undefined when remote video is off: set empty, invalid,
+   * or the `private` stealth release (everything then needs an account).
    */
   learnMediaOrigin: string | undefined;
   siteHost: string;
@@ -110,7 +111,7 @@ export const DEFAULT_MEDIA_ORIGIN = "https://media.noelejoshua.com";
  * so the setting can be tried on one machine. The value goes into the
  * Content-Security-Policy, so anything else is treated as off (never as a
  * guess) and `problem` says why. Returns the origin as a browser writes it
- * (lower case, no trailing slash).
+ * (lower case, no trailing slash). A port of 0 is refused.
  */
 export function parseMediaOrigin(
   value: string | undefined,
@@ -143,15 +144,27 @@ export function parseMediaOrigin(
   if (url.protocol !== "https:" && !loopback) {
     return off("it must be an https: origin");
   }
-  // The host goes into a header: letters, digits, hyphens and dots only.
-  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)*$/.test(url.hostname)) {
+  // The host goes into a header: letters, digits, hyphens and dots only, and
+  // no label starts or ends with a hyphen.
+  if (!/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/.test(url.hostname)) {
     return off("its host is not a plain host name");
   }
+  if (url.port === "0") return off("its port is 0");
   return { origin: url.origin };
 }
 
-/** The setting as `env` gives it: an explicit empty value (or empty `_FILE`) is off, unset is the default. */
-function mediaOrigin(env: Env, devServer: boolean, warn: (message: string) => void): string | undefined {
+/**
+ * The setting as `env` gives it: an explicit empty value (or empty `_FILE`) is
+ * off, unset is the default. Off too under the `private` stealth release: every
+ * page and media file of the lecture host then needs an account, and a public
+ * bucket would play a lecture to anyone who knows its address.
+ */
+function mediaOrigin(
+  env: Env,
+  devServer: boolean,
+  stealth: Stealth,
+  warn: (message: string) => void,
+): string | undefined {
   const name = "PORTFOLIO_LEARN_MEDIA_ORIGIN";
   const explicit = env[name] !== undefined || env[`${name}_FILE`] !== undefined;
   const { origin, problem } = parseMediaOrigin(
@@ -159,15 +172,23 @@ function mediaOrigin(env: Env, devServer: boolean, warn: (message: string) => vo
     { devServer },
   );
   if (problem) warn(problem);
-  return origin;
+  return stealth === "private" ? undefined : origin;
 }
 
-/** For the checker (`bin/check-learn.mjs`), which reads the same variable the server does. */
+/**
+ * For the checker (`bin/check-learn.mjs`), which reads the same variables the
+ * server does. It serves nothing, so it accepts the loopback `http:` form the
+ * dev server accepts. A stealth value the server would refuse is not its business.
+ */
 export function readMediaOrigin(
   env: Env = process.env,
   warn: (message: string) => void = (message) => console.warn(message),
 ): string | undefined {
-  return mediaOrigin(env, false, warn);
+  let stealth: Stealth = "off";
+  try {
+    stealth = parseStealth(readEnv("PORTFOLIO_LEARN_STEALTH", env));
+  } catch {}
+  return mediaOrigin(env, true, stealth, warn);
 }
 
 /**
@@ -238,14 +259,15 @@ export function loadConfig(
     throw new Error("PORTFOLIO_TRUSTED_PROXY_HOPS must be a whole number from 0 to 10");
   }
 
+  const learnStealth = parseStealth(readEnv("PORTFOLIO_LEARN_STEALTH", env));
   return {
     host,
     port: Number(readEnv("PORTFOLIO_PORT", env) ?? "4321"),
     stateDir,
     learnContentDirs: contentDirs(env),
     learnAllowLocal,
-    learnStealth: parseStealth(readEnv("PORTFOLIO_LEARN_STEALTH", env)),
-    learnMediaOrigin: mediaOrigin(env, devServer, warn),
+    learnStealth,
+    learnMediaOrigin: mediaOrigin(env, devServer, learnStealth, warn),
     dbPath: readEnv("PORTFOLIO_DB_PATH", env) ?? join(stateDir, "portfolio.db"),
     uploadsDir: readEnv("PORTFOLIO_UPLOADS_DIR", env) ?? join(stateDir, "uploads"),
     siteUrl: siteUrl.replace(/\/+$/, ""),

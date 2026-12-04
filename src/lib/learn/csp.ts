@@ -17,7 +17,8 @@
 //                             lecture cannot beacon to another server.
 //   media-src 'self' [origin] the lecture's captions, and its video: from here,
 //                             or from the media origin (PORTFOLIO_LEARN_MEDIA_ORIGIN,
-//                             a public bucket) when that is on. That one origin
+//                             a public bucket) when that is on (it is off under the
+//                             `private` stealth release). That one origin
 //                             is the only addition: no wildcard, and nothing
 //                             else (`connect-src`, `img-src`) changes. A video
 //                             cannot run code.

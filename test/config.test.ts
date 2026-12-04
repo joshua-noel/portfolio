@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
-import { DEFAULT_MEDIA_ORIGIN, loadConfig, readEnv } from "../src/lib/config.ts";
+import { DEFAULT_MEDIA_ORIGIN, loadConfig, readEnv, readMediaOrigin } from "../src/lib/config.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "portfolio-config-"));
 
@@ -210,6 +210,11 @@ test("anything else is off, and said once", () => {
     "media.example.com",
     "not a url",
     "//media.example.com",
+    "https://-media.example.com",
+    "https://media-.example.com",
+    "https://media.-x.example.com",
+    "https://media.x-.example.com",
+    "https://media.example.com:0",
   ]) {
     const { origin, warnings } = mediaOf({ PORTFOLIO_LEARN_MEDIA_ORIGIN: bad });
     assert.equal(origin, undefined, bad);
@@ -226,6 +231,11 @@ test("plain http to a loopback address with a port is for the dev server only", 
     "http://localhost:4343",
   );
   assert.equal(mediaOf(value, { devServer: false }).origin, undefined);
+  assert.equal(
+    mediaOf({ PORTFOLIO_LEARN_MEDIA_ORIGIN: "http://127.0.0.1:0" }, { devServer: true }).origin,
+    undefined,
+    "port 0",
+  );
   for (const bad of ["http://127.0.0.1", "http://192.168.1.5:4343", "http://media.example.com:4343"]) {
     assert.equal(
       mediaOf({ PORTFOLIO_LEARN_MEDIA_ORIGIN: bad }, { devServer: true }).origin,
@@ -233,4 +243,31 @@ test("plain http to a loopback address with a port is for the dev server only", 
       bad,
     );
   }
+});
+
+test("the private stealth release turns the media origin off, whatever it says", () => {
+  for (const value of [undefined, "https://media.example.com"]) {
+    const env = { PORTFOLIO_LEARN_STEALTH: "private", PORTFOLIO_LEARN_MEDIA_ORIGIN: value };
+    assert.deepEqual(mediaOf(env), { origin: undefined, warnings: [] });
+    assert.equal(readMediaOrigin(env, () => {}), undefined);
+  }
+  // The other releases keep it.
+  for (const stealth of ["on", "off"]) {
+    assert.equal(mediaOf({ PORTFOLIO_LEARN_STEALTH: stealth }).origin, DEFAULT_MEDIA_ORIGIN);
+  }
+});
+
+test("the checker reads the setting like the server, and also accepts the loopback http form", () => {
+  const warned: string[] = [];
+  const warn = (message: string): void => void warned.push(message);
+  assert.equal(readMediaOrigin({}, warn), DEFAULT_MEDIA_ORIGIN);
+  assert.equal(readMediaOrigin({ PORTFOLIO_LEARN_MEDIA_ORIGIN: "" }, warn), undefined);
+  assert.equal(
+    readMediaOrigin({ PORTFOLIO_LEARN_MEDIA_ORIGIN: "http://127.0.0.1:4343" }, warn),
+    "http://127.0.0.1:4343",
+  );
+  assert.equal(readMediaOrigin({ PORTFOLIO_LEARN_MEDIA_ORIGIN: "http://example.com:80" }, warn), undefined);
+  assert.equal(warned.length, 1);
+  // A stealth value the server refuses is the server's to refuse, not the checker's.
+  assert.equal(readMediaOrigin({ PORTFOLIO_LEARN_STEALTH: "typo" }, warn), DEFAULT_MEDIA_ORIGIN);
 });

@@ -615,3 +615,29 @@ test("with the media origin off, or invalid, nothing plays from it and the polic
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("under the private stealth release nothing plays from the public bucket", async () => {
+  const root = mkdtempSync(join(tmpdir(), "portfolio-sweep-video-"));
+  writeVideoLibrary(root);
+  // The same state, so the member's session is good here; the origin is the default.
+  const hidden = await start({
+    out,
+    contentDirs: [root],
+    stateDir: server.stateDir,
+    env: { PORTFOLIO_LEARN_STEALTH: "private" },
+  });
+  try {
+    const page = await hidden.request("learn", "GET", "/rv/remote-pub", { cookie: sessions.member });
+    assert.equal(page.status, 200);
+    assert.doesNotMatch(page.text, /<video|media\.noelejoshua\.com/);
+    assert.match(String(page.headers["content-security-policy"]), /(^|; )media-src 'self'(;|$)/);
+    assert.doesNotMatch(String(page.headers["content-security-policy"]), /noelejoshua/);
+    // What sits beside a lecture still plays, behind the account.
+    const local = await hidden.request("learn", "GET", "/rv/local-pub", { cookie: sessions.member });
+    assert.equal(sourceOf(local.text), "/media/rv/local-pub.mp4");
+    assert.equal((await hidden.request("learn", "GET", "/rv/local-pub")).status === 200, false, "an account is needed");
+  } finally {
+    await hidden.stop();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
