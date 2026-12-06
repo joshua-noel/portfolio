@@ -398,6 +398,69 @@ test("the page of an unknown post, and a published post's page, are the markup t
   );
 });
 
+// The image overlay is a script that enhances the page; the markup is not touched.
+async function overlayScript(html: string): Promise<string | undefined> {
+  const srcs = [
+    ...html.matchAll(/<script[^>]*\btype="module"[^>]*\bsrc="(\/_astro\/[^"]+)"/g),
+  ].map((m) => m[1]!);
+  for (const src of srcs) {
+    const res = await server.request("blog", "GET", src);
+    assert.equal(res.status, 200, src);
+    if (res.text.includes("View image full screen")) return res.text;
+  }
+  return undefined;
+}
+
+test("a post page and a draft's preview both load the image overlay script, and it is served", async () => {
+  const name = await upload(WEBP("overlay image"));
+  const id = await newPost();
+  const { slug } = await save(id, {
+    title: "With pictures",
+    slug: "with-pictures",
+    body_md: `![one](/uploads/${name})\n\n![two](/uploads/${name})\n`,
+    cover_image: name,
+    published_at: "2026-01-02T03:04",
+  });
+  const { token } = await link(id);
+
+  const draft = (await preview(token)).text;
+  const draftScript = await overlayScript(draft);
+  assert.ok(draftScript, "the preview loads the overlay script");
+  assert.match(draftScript, /showModal/);
+
+  await save(id, {
+    title: "With pictures",
+    slug,
+    body_md: `![one](/uploads/${name})\n\n![two](/uploads/${name})\n`,
+    cover_image: name,
+    status: "published",
+    published_at: "2026-01-02T03:04",
+  });
+  const live = (await server.request("blog", "GET", `/${slug}`)).text;
+  assert.ok(await overlayScript(live), "the public post loads the overlay script");
+
+  // The script is a file of our own: nothing inline, and the images are not rewritten.
+  assert.ok(!/<script(?![^>]*\bsrc=)[^>]*>[^<]*showModal/.test(live));
+  assert.ok(live.includes(`<img src="/uploads/${name}" alt="one">`));
+  assert.ok(!/<dialog/.test(live), "the overlay is made by the script, not served");
+});
+
+test("a post with no image still renders, and its page has no image to open", async () => {
+  const id = await newPost();
+  await save(id, {
+    title: "Words only",
+    slug: "words-only",
+    body_md: "Just words.\n",
+    status: "published",
+    published_at: "2026-01-02T03:04",
+  });
+  const res = await server.request("blog", "GET", "/words-only");
+  assert.equal(res.status, 200);
+  assert.match(res.text, /<h1>Words only<\/h1>/);
+  assert.match(res.text, /<p>Just words\.<\/p>/);
+  assert.ok(!/<img/.test(res.text));
+});
+
 test("the preview address exists on the blog host alone", async () => {
   const id = await newPost();
   await save(id, { title: "Only on the blog", slug: "only-on-the-blog" });

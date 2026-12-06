@@ -257,3 +257,121 @@
   padding-top: 1.5rem;
   border-top: 1px solid var(--line);
 }
+
+/* --- Image overlay -------------------------------------------
+   src/scripts/blog-image-overlay.ts: a post's images open full screen in one
+   native <dialog>. It carries the dark theme's tokens (.theme-scope in
+   tokens.css), so it is dark and its text readable in both site themes. */
+
+.image-zoomable {
+  cursor: zoom-in;
+}
+
+.image-overlay {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 1rem 1rem 0;
+  border: 0;
+  background: var(--bg-sunken);
+  color: var(--fg);
+  /* The image and the caption share the space the bar leaves. */
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  justify-items: center;
+  align-items: center;
+  opacity: 0;
+  transition:
+    opacity 0.15s ease,
+    display 0.15s allow-discrete,
+    overlay 0.15s allow-discrete;
+}
+
+/* Closed, it takes no clicks and no focus, whatever the browser makes of a dialog. */
+.image-overlay:not([open]) {
+  display: none;
+}
+
+.image-overlay[open] {
+  display: grid;
+  opacity: 1;
+}
+
+@starting-style {
+  .image-overlay[open] {
+    opacity: 0;
+  }
+}
+
+.image-overlay::backdrop {
+  background: transparent;
+}
+
+/* The page behind stays where it is. */
+html:has(.image-overlay[open]) {
+  overflow: hidden;
+}
+
+/* Natural size at most, and never larger than the room there is. */
+.image-overlay-image {
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+}
+
+.image-overlay-caption:empty {
+  margin: 0;
+}
+
+.image-overlay-caption {
+  max-width: min(100%, var(--measure));
+  max-height: 20dvh;
+  overflow-y: auto;
+  margin: 0.75rem 0 0;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  text-align: center;
+  color: var(--muted);
+}
+
+/* At the bottom, where a thumb reaches. */
+.image-overlay-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.75rem 0 max(0.75rem, env(safe-area-inset-bottom));
+}
+
+.image-overlay-bar button {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--fg);
+}
+.image-overlay-bar button:hover {
+  background: color-mix(in srgb, var(--fg) 10%, var(--surface));
+}
+
+.image-overlay-count {
+  min-width: 4.5rem;
+  text-align: center;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .image-overlay {
+    transition: none;
+  }
+}
