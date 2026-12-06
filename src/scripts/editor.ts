@@ -198,6 +198,125 @@ coverClear.addEventListener("click", () => {
   markDirty();
 });
 
+// --- preview link ----------------------------------------------------
+// The server makes, replaces and removes the link (POST and DELETE
+// /api/posts/:id/preview). The page it opens shows the SAVED post.
+
+/** What POST /api/posts/:id/preview hands back. */
+interface PreviewLink {
+  url: string;
+}
+
+const previewOpen = el<HTMLButtonElement>("preview-open");
+const previewCopy = el<HTMLButtonElement>("preview-copy");
+const previewReplace = el<HTMLButtonElement>("preview-replace");
+const previewOff = el<HTMLButtonElement>("preview-off");
+const previewButtons = [previewOpen, previewCopy, previewReplace, previewOff];
+const previewNote = el("preview-note");
+
+function setPreviewNote(message: string, state?: "error"): void {
+  previewNote.textContent = message;
+  previewNote.hidden = message === "";
+  if (state) previewNote.dataset.state = state;
+  else delete previewNote.dataset.state;
+}
+
+/** Whether the post has a link, which is what shows the buttons that act on an existing one. */
+function showLinkControls(hasLink: boolean): void {
+  previewReplace.hidden = !hasLink;
+  previewOff.hidden = !hasLink;
+}
+
+const UNSAVED = " Changes you have not saved are not in it.";
+
+/** One request at a time: a second click while one runs would only race it. */
+async function withPreviewRequest(action: () => Promise<void>): Promise<void> {
+  for (const button of previewButtons) button.disabled = true;
+  try {
+    await action();
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    setPreviewNote(`Preview failed: ${reason}`, "error");
+  } finally {
+    for (const button of previewButtons) button.disabled = false;
+  }
+}
+
+/** The link, made if the post has none (or made again, with `replace`); undefined after saying why not. */
+async function requestPreviewLink(replace = false): Promise<string | undefined> {
+  const response = await fetch(`/api/posts/${data.id}/preview`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ replace }),
+  });
+  if (!response.ok) {
+    setPreviewNote(`Preview failed: ${await response.text()}`, "error");
+    return undefined;
+  }
+  showLinkControls(true);
+  const link: PreviewLink = await response.json();
+  return link.url;
+}
+
+async function copyLink(url: string, lead: string): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(url);
+    setPreviewNote(`${lead}${dirty ? UNSAVED : ""}`);
+  } catch {
+    // No clipboard (an insecure page, or a refusal): show it, to be copied by hand.
+    setPreviewNote(`Copy this link: ${url}${dirty ? UNSAVED : ""}`);
+  }
+}
+
+previewOpen.addEventListener("click", () =>
+  withPreviewRequest(async () => {
+    // The tab is opened inside the click, which is what a popup blocker allows, and
+    // pointed at the link once there is one.
+    const tab = window.open("", "_blank");
+    const url = await requestPreviewLink();
+    if (url === undefined) {
+      tab?.close();
+      return;
+    }
+    if (tab) {
+      tab.opener = null;
+      tab.location.href = url;
+      setPreviewNote(dirty ? `Opened the saved post.${UNSAVED}` : "");
+    } else {
+      setPreviewNote(`Your browser blocked the new tab. The link is ${url}`);
+    }
+  }),
+);
+
+previewCopy.addEventListener("click", () =>
+  withPreviewRequest(async () => {
+    const url = await requestPreviewLink();
+    if (url !== undefined) await copyLink(url, "Preview link copied.");
+  }),
+);
+
+previewReplace.addEventListener("click", () =>
+  withPreviewRequest(async () => {
+    const url = await requestPreviewLink(true);
+    if (url !== undefined)
+      await copyLink(url, "New preview link copied. The old one no longer works.");
+  }),
+);
+
+previewOff.addEventListener("click", () =>
+  withPreviewRequest(async () => {
+    const response = await fetch(`/api/posts/${data.id}/preview`, { method: "DELETE" });
+    if (!response.ok) {
+      setPreviewNote(`Preview failed: ${await response.text()}`, "error");
+      return;
+    }
+    showLinkControls(false);
+    setPreviewNote(
+      "The preview link is off. Anyone who has it now gets a not-found page.",
+    );
+  }),
+);
+
 // --- save / delete ---------------------------------------------------
 
 /** Reflect what the server stored, so the next save sends it back unchanged. */

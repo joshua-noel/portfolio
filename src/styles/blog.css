@@ -55,6 +55,20 @@
   color: var(--muted);
 }
 
+/* The note above a draft's preview (src/components/PostPage.astro). It has to be
+   seen before the article, so it is a bordered box in the text colour, not a
+   muted line, and uses no colour the rest of the page does not. */
+.preview-banner {
+  margin: 0 0 2rem;
+  padding: 0.65rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--fg);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
 /* --- Article ------------------------------------------------ */
 
 .post-header {

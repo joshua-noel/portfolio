@@ -2,13 +2,15 @@
 import Admin from "../../layouts/Admin.astro";
 import { getConfig } from "../../lib/config.ts";
 import { toDatetimeLocal } from "../../lib/format.ts";
-import { getById } from "../../lib/posts.ts";
+import { getById, getPreviewToken } from "../../lib/posts.ts";
 
 const { blogUrl } = getConfig();
 const id = Number(Astro.params.id);
 const post = Number.isInteger(id) ? getById(id) : undefined;
 
 if (!post) return Astro.redirect("/admin", 303);
+
+const hasPreview = getPreviewToken(post.id) !== null;
 
 // Inlined into <script type="application/json">, so `<` must be escaped: a body
 // containing `</script>` (or `<!--<script`) would otherwise end the block early,
@@ -98,6 +100,31 @@ const postData = JSON.stringify({
         alt=""
         hidden={!post.cover_image}
       />
+    </div>
+
+    <div
+      class="field"
+      role="group"
+      aria-labelledby="preview-label"
+      aria-describedby="preview-hint"
+    >
+      <span id="preview-label">Preview</span>
+      <div class="admin-actions">
+        <button type="button" id="preview-open">Open preview</button>
+        <button type="button" id="preview-copy">Copy preview link</button>
+        <button type="button" id="preview-replace" hidden={!hasPreview}
+          >Replace link</button
+        >
+        <button type="button" class="button-danger" id="preview-off" hidden={!hasPreview}
+          >Turn the link off</button
+        >
+      </div>
+      <span class="hint" id="preview-hint">
+        Save first: the preview shows the saved post. Anyone with the link can read it,
+        even while the post is a draft; replacing the link, or turning it off, stops the
+        old one working.
+      </span>
+      <span class="hint" id="preview-note" role="status" hidden></span>
     </div>
 
     <div class="editor-shell" id="editor-shell" data-mode="wysiwyg">

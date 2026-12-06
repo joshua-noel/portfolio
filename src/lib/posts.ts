@@ -1,3 +1,4 @@
+import { randomBytes, timingSafeEqual } from "node:crypto";
 import { getDb, now } from "./db.ts";
 import { excerptFrom, renderMarkdown } from "./markdown.ts";
 import { slugify, uniqueSlug } from "./slug.ts";
@@ -34,6 +35,10 @@ const SUMMARY_COLUMNS =
 const PUBLIC_WHERE =
   "status = 'published' AND published_at IS NOT NULL AND published_at <= ?";
 
+// A post's own columns, named: `SELECT *` would also carry its preview token
+// into every object that is ever rendered or serialised.
+const POST_COLUMNS = `${SUMMARY_COLUMNS}, body_md, body_html, excerpt, created_at`;
+
 export function listPublished(limit = 50): PostSummary[] {
   return getDb()
     .prepare(
@@ -47,9 +52,13 @@ export function listPublished(limit = 50): PostSummary[] {
 
 export function getPublishedBySlug(slug: string): Post | undefined {
   return getDb()
-    .prepare(`SELECT * FROM posts WHERE slug = ? AND ${PUBLIC_WHERE}`)
+    .prepare(`SELECT ${POST_COLUMNS} FROM posts WHERE slug = ? AND ${PUBLIC_WHERE}`)
     .get(slug, now()) as unknown as Post | undefined;
 }
+
+/** Published and due: what `/<slug>` serves. The same test as PUBLIC_WHERE, for a post already loaded. */
+export const isPublic = (post: PostSummary): boolean =>
+  post.status === "published" && post.published_at !== null && post.published_at <= now();
 
 export function listAll(): PostSummary[] {
   return getDb()
@@ -61,8 +70,81 @@ export function listAll(): PostSummary[] {
 }
 
 export function getById(id: number): Post | undefined {
-  return getDb().prepare("SELECT * FROM posts WHERE id = ?").get(id) as unknown as
-    Post | undefined;
+  return getDb()
+    .prepare(`SELECT ${POST_COLUMNS} FROM posts WHERE id = ?`)
+    .get(id) as unknown as Post | undefined;
+}
+
+// --- preview links ---------------------------------------------------
+
+/** 32 random bytes as base64url: always this many characters. */
+const PREVIEW_TOKEN_LENGTH = 43;
+const PREVIEW_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
+
+/** What a lookup compares a malformed guess against: no stored token is all NUL bytes. */
+const NO_TOKEN = Buffer.alloc(PREVIEW_TOKEN_LENGTH);
+
+/** The post's preview token, or null when it has no preview link. */
+export function getPreviewToken(id: number): string | null {
+  const row = getDb().prepare("SELECT preview_token FROM posts WHERE id = ?").get(id) as
+    { preview_token: string | null } | undefined;
+  return row?.preview_token ?? null;
+}
+
+/**
+ * Makes the post's preview token, or returns the one it has. With `replace`
+ * a fresh token is always made, which revokes the old link. One UPDATE, so
+ * two calls cannot hand out different tokens. `updated_at` is left alone: a
+ * link is not an edit, and that column is the sitemap's lastmod.
+ */
+export function setPreviewToken(id: number, replace = false): string {
+  const fresh = randomBytes(32).toString("base64url");
+  getDb()
+    .prepare(
+      replace
+        ? "UPDATE posts SET preview_token = ? WHERE id = ?"
+        : "UPDATE posts SET preview_token = COALESCE(preview_token, ?) WHERE id = ?",
+    )
+    .run(fresh, id);
+  return getPreviewToken(id)!;
+}
+
+/** Turns the link off. */
+export function clearPreviewToken(id: number): void {
+  getDb().prepare("UPDATE posts SET preview_token = NULL WHERE id = ?").run(id);
+}
+
+/**
+ * The post a preview token opens, or undefined.
+ *
+ * Every post that has a token is compared, with no early exit, and a
+ * malformed guess is compared against a token that cannot exist, so how long
+ * this takes depends on neither the guess nor which post it matched. (Looking
+ * the token up in an index instead would compare it byte by byte, and stop at
+ * the first difference, inside SQLite.) Only the posts an author has made a
+ * link for are scanned, so the cost is that of a handful of 43-byte compares.
+ */
+export function findByPreviewToken(token: string): Post | undefined {
+  const wellFormed = PREVIEW_TOKEN_PATTERN.test(token);
+  const probe = wellFormed ? Buffer.from(token, "latin1") : NO_TOKEN;
+  const rows = getDb()
+    .prepare("SELECT id, preview_token FROM posts WHERE preview_token IS NOT NULL")
+    .all() as unknown as { id: number; preview_token: string }[];
+
+  let found: number | undefined;
+  for (const row of rows) {
+    const stored = Buffer.from(row.preview_token, "latin1");
+    if (stored.length === PREVIEW_TOKEN_LENGTH && timingSafeEqual(stored, probe)) {
+      found = row.id;
+    }
+  }
+  return wellFormed && found !== undefined ? getById(found) : undefined;
+}
+
+/** The id in an admin URL, if it names a post that exists. */
+export function existingPostId(raw: string | undefined): number | undefined {
+  const id = Number(raw);
+  return Number.isInteger(id) && getById(id) ? id : undefined;
 }
 
 export function slugTaken(slug: string, exceptId?: number): boolean {

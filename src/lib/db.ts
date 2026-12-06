@@ -38,6 +38,7 @@ export const MIGRATIONS: readonly Migration[] = [
   resummarise003,
   users004,
   credential005,
+  previewToken006,
 ];
 
 let db: DatabaseSync | undefined;

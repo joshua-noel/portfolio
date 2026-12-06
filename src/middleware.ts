@@ -248,7 +248,10 @@ function seal(
     sealed.headers.set("X-Content-Type-Options", "nosniff");
   }
   const { headers } = sealed;
-  headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  // A route that knows better says so itself: a preview link's page sends no referrer at all.
+  if (!headers.has("Referrer-Policy")) {
+    headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  }
   // context.url is https only via the proxy's X-Forwarded-Proto; plain http
   // locally must not pin the browser to TLS.
   if (https) headers.set("Strict-Transport-Security", "max-age=31536000");
