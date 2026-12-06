@@ -12,9 +12,16 @@ export {};
 
 const LABEL = "View image full screen";
 
-const images = Array.from(
-  document.querySelectorAll<HTMLImageElement>("article .post-cover, article .prose img"),
-).filter((img) => !img.closest("a"));
+// Without the dialog element (browsers before 2022) nothing is enhanced and the
+// post reads as it always did. A named anchor (<a> with no href) is not a link.
+const images =
+  typeof HTMLDialogElement === "function" && "showModal" in HTMLDialogElement.prototype
+    ? Array.from(
+        document.querySelectorAll<HTMLImageElement>(
+          "article .post-cover, article .prose img",
+        ),
+      ).filter((img) => !img.closest("a[href]"))
+    : [];
 
 let dialog: HTMLDialogElement | undefined;
 let shown: HTMLImageElement | undefined;
@@ -34,9 +41,9 @@ function button(label: string, name: string): HTMLButtonElement {
 function show(source: HTMLImageElement): void {
   shown = source;
   view.src = source.currentSrc || source.src;
-  view.alt = source.alt;
+  // The caption below carries the text and announces it when the image changes.
+  view.alt = "";
   caption.textContent = source.alt;
-  caption.hidden = source.alt === "";
   if (count) count.textContent = `${images.indexOf(source) + 1} of ${images.length}`;
 }
 
@@ -57,8 +64,11 @@ function create(): HTMLDialogElement {
   view.className = "image-overlay-image";
   caption = document.createElement("p");
   caption.className = "image-overlay-caption";
-  // The image carries the same text as its alt; reading it twice helps no one.
-  caption.setAttribute("aria-hidden", "true");
+  caption.id = "image-overlay-caption";
+  // Always present, empty when there is no alt, so it stays a live region that announces a change.
+  caption.setAttribute("aria-live", "polite");
+  // The image has no alt of its own: the caption is what a screen reader hears when the overlay opens.
+  el.setAttribute("aria-describedby", caption.id);
 
   const bar = document.createElement("div");
   bar.className = "image-overlay-bar";

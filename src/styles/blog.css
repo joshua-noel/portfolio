@@ -291,6 +291,11 @@
     overlay 0.15s allow-discrete;
 }
 
+/* Closed, it takes no clicks and no focus, whatever the browser makes of a dialog. */
+.image-overlay:not([open]) {
+  display: none;
+}
+
 .image-overlay[open] {
   display: grid;
   opacity: 1;
@@ -318,6 +323,10 @@ html:has(.image-overlay[open]) {
   width: auto;
   height: auto;
   object-fit: contain;
+}
+
+.image-overlay-caption:empty {
+  margin: 0;
 }
 
 .image-overlay-caption {
