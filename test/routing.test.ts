@@ -48,6 +48,20 @@ test("blog host maps its root onto the /blog subtree", () => {
   });
 });
 
+test("a preview link is a path of the blog host only, and a post slug does not take it", () => {
+  const token = "x".repeat(43);
+  assert.deepEqual(route("blog.example.com", `/preview/${token}`), {
+    kind: "rewrite",
+    path: `/blog/preview/${token}`,
+  });
+  assert.deepEqual(route("example.com", `/preview/${token}`), { kind: "pass" });
+  // The first segment is not reserved: a post may still be called "preview".
+  assert.deepEqual(route("blog.example.com", "/preview"), {
+    kind: "rewrite",
+    path: "/blog/preview",
+  });
+});
+
 test("the /blog prefix is never a reachable URL", () => {
   assert.deepEqual(route("blog.example.com", "/blog/a-post"), {
     kind: "redirect",

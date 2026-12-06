@@ -15,6 +15,12 @@ interface Props {
   canonical?: string;
   image?: string;
   type?: "website" | "article";
+  /**
+   * A page that is not for the public (a draft's preview link): no canonical
+   * address and no link-preview tags, and a request to search engines and
+   * archives to stay away. Its response headers are the route's to set.
+   */
+  unlisted?: boolean;
 }
 
 const {
@@ -23,6 +29,7 @@ const {
   canonical,
   image,
   type = "website",
+  unlisted = false,
 } = Astro.props;
 ---
 
@@ -36,6 +43,14 @@ const {
          `js` class (.reveal content is only hidden when JS is there to reveal it). -->
     <script is:inline src={initScript}></script>
     <meta name="description" content={description} />
+    {
+      unlisted && (
+        <>
+          <meta name="robots" content="noindex, nofollow, noarchive" />
+          <meta name="referrer" content="no-referrer" />
+        </>
+      )
+    }
     <title>{title}</title>
     {canonical && <link rel="canonical" href={canonical} />}
     <link
@@ -45,13 +60,19 @@ const {
       href={`${blogUrl}/rss.xml`}
     />
 
-    <meta property="og:site_name" content="Joshua Noel" />
-    <meta property="og:title" content={title} />
-    <meta property="og:description" content={description} />
-    <meta property="og:type" content={type} />
-    {canonical && <meta property="og:url" content={canonical} />}
-    {image && <meta property="og:image" content={image} />}
-    <meta name="twitter:card" content={image ? "summary_large_image" : "summary"} />
+    {
+      !unlisted && (
+        <>
+          <meta property="og:site_name" content="Joshua Noel" />
+          <meta property="og:title" content={title} />
+          <meta property="og:description" content={description} />
+          <meta property="og:type" content={type} />
+          {canonical && <meta property="og:url" content={canonical} />}
+          {image && <meta property="og:image" content={image} />}
+          <meta name="twitter:card" content={image ? "summary_large_image" : "summary"} />
+        </>
+      )
+    }
   </head>
   <body class="public">
     <a class="skip" href="#main">Skip to the content</a>

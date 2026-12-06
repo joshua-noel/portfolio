@@ -8,6 +8,7 @@ import init001 from "../migrations/001_init.sql?raw";
 import summary002 from "../migrations/002_summary.sql?raw";
 import users004 from "../migrations/004_users.sql?raw";
 import credential005 from "../migrations/005_session_credential.sql?raw";
+import previewToken006 from "../migrations/006_preview_token.sql?raw";
 
 /**
  * Summaries saved before excerptFrom read the parsed tree carry headings,
@@ -38,6 +39,7 @@ export const MIGRATIONS: readonly Migration[] = [
   resummarise003,
   users004,
   credential005,
+  previewToken006,
 ];
 
 let db: DatabaseSync | undefined;

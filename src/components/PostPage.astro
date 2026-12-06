@@ -1,0 +1,93 @@
+---
+// One page for a post, and for the 404 that stands in for it. The public post
+// (src/pages/blog/[slug].astro) and the draft's preview link
+// (src/pages/blog/preview/[token].astro) both render through it, so the
+// article cannot look different in the two, and an unknown address answers
+// with the same page on both.
+import PublicFooter from "./PublicFooter.astro";
+import SiteHeader from "./SiteHeader.astro";
+import Base from "../layouts/Base.astro";
+import { getConfig } from "../lib/config.ts";
+import { formatDate, isoDate } from "../lib/format.ts";
+import { summaryOf, type Post } from "../lib/posts.ts";
+
+interface Props {
+  /** The post to show; none renders the "Not found" page. */
+  post: Post | undefined;
+  /** A preview of a post that is not public: a banner, and nothing that names or promotes the page. */
+  preview?: boolean;
+}
+
+const { post, preview = false } = Astro.props;
+const { blogUrl } = getConfig();
+
+// Only a post that is there has a preview; an unknown address is the plain 404 even on the
+// preview route, so nothing about it tells a guess from any other.
+const isPreview = preview && post !== undefined;
+
+const canonical = post && !isPreview ? `${blogUrl}/${post.slug}` : undefined;
+const cover =
+  post?.cover_image && !isPreview ? `${blogUrl}/uploads/${post.cover_image}` : undefined;
+---
+
+<Base
+  title={post
+    ? `${post.title}${isPreview ? " (preview)" : ""} · Joshua Noel`
+    : "Not found · Joshua Noel"}
+  description={post
+    ? isPreview
+      ? undefined
+      : summaryOf(post)
+    : "That post does not exist."}
+  canonical={canonical}
+  image={cover}
+  type={post ? "article" : "website"}
+  unlisted={isPreview}
+>
+  <SiteHeader site="blog" />
+
+  <main class="blog-main" id="main">
+    {
+      post ? (
+        <>
+          {isPreview && (
+            <p class="preview-banner" role="note">
+              Preview: this post is not published.
+            </p>
+          )}
+
+          <article>
+            <div class="post-header">
+              <span class="card-date">
+                <time datetime={isoDate(post.published_at)}>
+                  {formatDate(post.published_at)}
+                </time>
+              </span>
+              <h1>{post.title}</h1>
+            </div>
+
+            {post.cover_image && (
+              <img class="post-cover" src={`/uploads/${post.cover_image}`} alt="" />
+            )}
+
+            <div class="prose" set:html={post.body_html} />
+          </article>
+
+          <footer class="post-footer">
+            <a href="/">
+              <span aria-hidden="true">←</span> All writing
+            </a>
+          </footer>
+        </>
+      ) : (
+        <>
+          <h1>Not found</h1>
+          <p class="post-empty">
+            That post does not exist. <a href="/">Back to writing</a>.
+          </p>
+        </>
+      )
+    }
+  </main>
+  <PublicFooter />
+</Base>

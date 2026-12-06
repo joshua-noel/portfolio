@@ -1,14 +1,9 @@
 import type { APIRoute } from "astro";
 import { fromDatetimeLocal } from "../../../lib/format.ts";
-import { deletePost, getById, savePost } from "../../../lib/posts.ts";
-
-const parseId = (raw: string | undefined): number | undefined => {
-  const id = Number(raw);
-  return Number.isInteger(id) && getById(id) ? id : undefined;
-};
+import { deletePost, existingPostId, savePost } from "../../../lib/posts.ts";
 
 export const PUT: APIRoute = async ({ params, request }) => {
-  const id = parseId(params.id);
+  const id = existingPostId(params.id);
   if (id === undefined) return new Response("Not found", { status: 404 });
 
   let body: Record<string, unknown>;
@@ -40,7 +35,7 @@ export const PUT: APIRoute = async ({ params, request }) => {
 };
 
 export const DELETE: APIRoute = ({ params }) => {
-  const id = parseId(params.id);
+  const id = existingPostId(params.id);
   if (id === undefined) return new Response("Not found", { status: 404 });
   deletePost(id);
   return new Response(null, { status: 204 });

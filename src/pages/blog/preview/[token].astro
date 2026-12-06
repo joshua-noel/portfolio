@@ -1,0 +1,32 @@
+---
+import PostPage from "../../../components/PostPage.astro";
+import { findByPreviewToken, isPublic } from "../../../lib/posts.ts";
+import { PREVIEW_HEADERS } from "../../../lib/preview.ts";
+
+// A draft's secret address, `/preview/<token>` on the blog host (the host
+// maps it onto this route, as it does `/<slug>`). It shows the post as the
+// public page will, under a banner, and says nothing of itself to anyone who
+// does not hold the token: every miss is the 404 of an unknown post, rendered
+// by the same component.
+const { token } = Astro.params;
+const post = token === undefined ? undefined : findByPreviewToken(token);
+
+// Once the post is public the link keeps working and shows only what is
+// public: it goes to the post's own address.
+if (post && isPublic(post)) {
+  return new Response(null, {
+    status: 302,
+    headers: { Location: `/${post.slug}`, ...PREVIEW_HEADERS },
+  });
+}
+
+if (post) {
+  for (const [name, value] of Object.entries(PREVIEW_HEADERS)) {
+    Astro.response.headers.set(name, value);
+  }
+} else {
+  Astro.response.status = 404;
+}
+---
+
+<PostPage post={post} preview />

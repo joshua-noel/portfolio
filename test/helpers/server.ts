@@ -82,6 +82,8 @@ export interface Server {
       cookie?: string;
       headers?: Record<string, string>;
       form?: Record<string, string>;
+      /** A raw body; the caller sets its content-type. */
+      body?: string | Uint8Array;
       origin?: string | null;
     },
   ) => Promise<Response>;
@@ -168,7 +170,7 @@ export async function start(options: {
 
   const send: Server["request"] = (host, method, path, opts = {}) =>
     new Promise((resolve, reject) => {
-      const body = opts.form ? new URLSearchParams(opts.form).toString() : undefined;
+      const body = opts.form ? new URLSearchParams(opts.form).toString() : opts.body;
       const headers: Record<string, string> = {
         host: HOSTS[host],
         "x-forwarded-proto": "https",
@@ -179,7 +181,7 @@ export async function start(options: {
         ...(body === undefined
           ? {}
           : {
-              "content-type": "application/x-www-form-urlencoded",
+              ...(opts.form ? { "content-type": "application/x-www-form-urlencoded" } : {}),
               "content-length": String(Buffer.byteLength(body)),
             }),
         ...opts.headers,
