@@ -1,0 +1,35 @@
+---
+// The landing page's Writing panel: the newest posts as a post list (src/components/PostList.astro), then one link to
+// the rest.
+import type { PostSummary } from "../../lib/posts.ts";
+import PostList from "../PostList.astro";
+
+interface Props {
+  posts: PostSummary[];
+  /** How many posts are published in all, which may be more than are shown. */
+  total: number;
+  blogUrl: string;
+}
+
+const { posts, total, blogUrl } = Astro.props;
+---
+
+<section id="writing" class="writing" aria-labelledby="writing-title">
+  <div class="writing-inner">
+    <h2 id="writing-title">Writing</h2>
+    {
+      posts.length === 0 ? (
+        <p class="empty">Nothing published yet.</p>
+      ) : (
+        <>
+          <PostList posts={posts} base={blogUrl} />
+          <p class="more">
+            <a href={`${blogUrl}/`}>
+              {total > posts.length ? `All ${total} posts` : "All writing"}
+            </a>
+          </p>
+        </>
+      )
+    }
+  </div>
+</section>

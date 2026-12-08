@@ -5,6 +5,7 @@
 // article cannot look different in the two, and an unknown address answers
 // with the same page on both.
 import PublicFooter from "./PublicFooter.astro";
+import PostPicture from "./PostPicture.astro";
 import SiteHeader from "./SiteHeader.astro";
 import Base from "../layouts/Base.astro";
 import { getConfig } from "../lib/config.ts";
@@ -67,7 +68,11 @@ const cover =
             </div>
 
             {post.cover_image && (
-              <img class="post-cover" src={`/uploads/${post.cover_image}`} alt="" />
+              <PostPicture
+                name={post.cover_image}
+                light={post.cover_light}
+                class="post-cover"
+              />
             )}
 
             <div class="prose" set:html={post.body_html} />
@@ -92,5 +97,6 @@ const cover =
   <PublicFooter />
   <script>
     import "../scripts/blog-image-overlay.ts";
+    import "../scripts/picture-theme.ts";
   </script>
 </Base>

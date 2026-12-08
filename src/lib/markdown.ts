@@ -6,6 +6,7 @@ import rehypeRaw from "rehype-raw";
 import rehypeShiki from "@shikijs/rehype";
 import rehypeStringify from "rehype-stringify";
 import { visit } from "unist-util-visit";
+import { rehypeLightPictures } from "./light-pictures.ts";
 
 /**
  * remark, not `marked`, because Milkdown is remark: the editor and the
@@ -36,6 +37,7 @@ const processor = unified()
   .use(demoteHeadings)
   .use(remarkRehype, { allowDangerousHtml: true })
   .use(rehypeRaw)
+  .use(rehypeLightPictures)
   .use(rehypeShiki, {
     // Emits --shiki-light/--shiki-dark CSS variables instead of baked
     // colours, so code blocks follow the site's prefers-color-scheme

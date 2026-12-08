@@ -13,7 +13,7 @@ const read = (name: string): string =>
   readFileSync(fileURLToPath(new URL("../src/styles/" + name, import.meta.url)), "utf8");
 const css = read("tokens.css");
 // The stylesheets that draw the chrome and the lectures: the main site and the blog follow the same rules.
-const sheets = ["tokens.css", "chrome.css", "learn.css", "global.css", "blog.css"].map(read).join("\n");
+const sheets = ["tokens.css", "chrome.css", "learn.css", "global.css", "blog.css", "landing.css", "posts.css", "dots.css"].map(read).join("\n");
 
 function tokens(selector: string): Record<string, string> {
   // A block, or a list of selectors that starts with this one (the design page scopes a theme to a section too).

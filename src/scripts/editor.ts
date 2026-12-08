@@ -9,6 +9,7 @@ interface PostData {
   id: number;
   body_md: string;
   cover_image: string | null;
+  cover_light: string | null;
   status: PostStatus;
 }
 
@@ -40,6 +41,7 @@ const publishedHint = el("published-hint");
 const publishedSlug = el("published-slug");
 
 let coverImage = data.cover_image;
+let coverLight = data.cover_light;
 /** The status the server holds, which is what the Publish/Unpublish button flips. */
 let savedStatus = data.status;
 let dirty = false;
@@ -52,6 +54,8 @@ let revision = 0;
  */
 let baseline = data.body_md;
 let crepe: Crepe | undefined;
+/** The address of the picture last put in the text, for the light-version control to start on. */
+let lastInserted: string | undefined;
 
 function setStatus(message: string, state?: "saving" | "saved" | "error"): void {
   statusLine.textContent = message;
@@ -133,7 +137,12 @@ async function mountCrepe(markdown: string): Promise<void> {
     featureConfigs: {
       [Crepe.Feature.CodeMirror]: dark ? {} : { theme: null as never },
       [Crepe.Feature.ImageBlock]: {
-        onUpload: uploadImage,
+        // The last picture put in the text is the one the light-version control starts on.
+        onUpload: async (file: File) => {
+          const url = await uploadImage(file);
+          lastInserted = url;
+          return url;
+        },
       },
     },
   });
@@ -187,16 +196,131 @@ coverFile.addEventListener("change", async () => {
   coverPreview.src = url;
   coverPreview.hidden = false;
   coverClear.hidden = false;
+  showCoverLight();
+  markDirty();
+});
+
+const coverLightFile = el<HTMLInputElement>("cover-light-file");
+const coverLightPick = el<HTMLButtonElement>("cover-light-pick");
+const coverLightClear = el<HTMLButtonElement>("cover-light-clear");
+const coverLightPreview = el<HTMLImageElement>("cover-light-preview");
+
+function showCoverLight(): void {
+  coverLightPick.disabled = !coverImage;
+  coverLightPreview.hidden = !coverLight;
+  coverLightClear.hidden = !coverLight;
+  if (coverLight) coverLightPreview.src = `/uploads/${coverLight}`;
+  else coverLightPreview.removeAttribute("src");
+}
+
+coverLightPick.addEventListener("click", () => coverLightFile.click());
+
+coverLightFile.addEventListener("change", async () => {
+  const file = coverLightFile.files?.[0];
+  coverLightFile.value = "";
+  if (!file) return;
+  coverLight = (await uploadImage(file)).replace("/uploads/", "");
+  showCoverLight();
+  markDirty();
+});
+
+coverLightClear.addEventListener("click", () => {
+  coverLight = null;
+  showCoverLight();
   markDirty();
 });
 
 coverClear.addEventListener("click", () => {
   coverImage = null;
+  // The light version belongs to the cover: no cover, no light cover.
+  coverLight = null;
+  showCoverLight();
   coverPreview.removeAttribute("src");
   coverPreview.hidden = true;
   coverClear.hidden = true;
   markDirty();
 });
+
+// --- light version of a picture in the text ---------------------------
+// A picture with a light version is written on its address in the Markdown: `![text](/uploads/a.webp#light=/uploads/b.webp)`
+// (src/lib/light-pictures.ts). This control lists the pictures that are in the text, starts on the one added last, uploads
+// the light file and rewrites that one address, then puts the new Markdown back in the editor.
+
+const bodyTarget = el<HTMLSelectElement>("body-light-target");
+const bodyFile = el<HTMLInputElement>("body-light-file");
+const bodyPick = el<HTMLButtonElement>("body-light-pick");
+const bodyClear = el<HTMLButtonElement>("body-light-clear");
+const UPLOAD = "/uploads/[0-9a-f]{16}\\.[a-z0-9]+";
+const PICTURE = new RegExp(`(!\\[[^\\]]*\\]\\()(${UPLOAD})(#light=${UPLOAD})?(\\))`, "g");
+
+interface BodyPicture {
+  url: string;
+  light: string | undefined;
+}
+
+function bodyPictures(markdown: string): BodyPicture[] {
+  return Array.from(markdown.matchAll(PICTURE), (m) => ({
+    url: m[2]!,
+    light: m[3]?.slice("#light=".length),
+  }));
+}
+
+function refreshBodyPictures(): void {
+  const pictures = bodyPictures(currentMarkdown());
+  const kept = bodyTarget.selectedIndex;
+  bodyTarget.replaceChildren(
+    ...pictures.map((picture, i) => {
+      const option = document.createElement("option");
+      option.value = String(i);
+      option.textContent = `Picture ${i + 1}: ${picture.url.slice("/uploads/".length)}${picture.light ? " (has a light version)" : ""}`;
+      return option;
+    }),
+  );
+  const last = lastInserted ? pictures.map((p) => p.url).lastIndexOf(lastInserted) : -1;
+  bodyTarget.selectedIndex =
+    kept >= 0 && kept < pictures.length ? kept : last >= 0 ? last : pictures.length - 1;
+  bodyPick.disabled = pictures.length === 0;
+  const chosen = pictures[bodyTarget.selectedIndex];
+  bodyClear.hidden = !chosen?.light;
+}
+
+/** Writes (or, with none, removes) the light version of the picture at `index`, then puts the Markdown back. */
+async function setBodyLight(index: number, light: string | undefined): Promise<void> {
+  let n = -1;
+  const markdown = currentMarkdown().replace(PICTURE, (whole, open, url, _old, close) =>
+    ++n === index ? `${open}${url}${light ? `#light=${light}` : ""}${close}` : whole,
+  );
+  markDirty();
+  if (shell.dataset.mode === "source") {
+    source.value = markdown;
+  } else {
+    crepe?.destroy();
+    crepe = undefined;
+    await mountCrepe(markdown);
+  }
+  markDirty();
+  refreshBodyPictures();
+}
+
+for (const event of ["focus", "pointerdown"])
+  bodyTarget.addEventListener(event, refreshBodyPictures);
+bodyTarget.addEventListener("change", refreshBodyPictures);
+bodyPick.addEventListener("click", () => {
+  refreshBodyPictures();
+  if (bodyTarget.selectedIndex >= 0) bodyFile.click();
+});
+bodyFile.addEventListener("change", async () => {
+  const file = bodyFile.files?.[0];
+  bodyFile.value = "";
+  if (!file) return;
+  const index = bodyTarget.selectedIndex;
+  const light = (await uploadImage(file)).replace("/uploads/", "");
+  await setBodyLight(index, `/uploads/${light}`);
+});
+bodyClear.addEventListener(
+  "click",
+  () => void setBodyLight(bodyTarget.selectedIndex, undefined),
+);
 
 // --- preview link ----------------------------------------------------
 // The server makes, replaces and removes the link (POST and DELETE
@@ -348,6 +472,7 @@ async function save(status: PostStatus): Promise<void> {
         slug: slugInput.value,
         excerpt: el<HTMLTextAreaElement>("excerpt").value,
         cover_image: coverImage,
+        cover_light: coverImage ? coverLight : null,
         status,
         published_at: publishedAt.value,
         body_md,
@@ -425,3 +550,5 @@ if (snapshot !== null) {
     localStorage.removeItem(draftKey);
   }
 }
+
+refreshBodyPictures();

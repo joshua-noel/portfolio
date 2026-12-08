@@ -1,0 +1,727 @@
+/* ============================================================
+   The landing page: four panels (splash, work, writing, contact) over a faint dot grid.
+   The look is the site's (docs/learn-style.md, "The landing page"): every colour, font and the radius come
+   from tokens.css, and the objects here (the loop, the project cards, the dot grid, the contact drawings) keep
+   the rules the shelf keeps: no colour but the one link colour, no glow, no shadow, no gradient, nothing bounces.
+   test/learn-contrast.test.ts and test/site-unify.test.ts hold this file to that.
+
+   The layout is drawn for a 1920 x 1080 window and scales with it: --u is one pixel of that drawing, the smaller of
+   the window's width over 1920 and the panel's height over its 1024 (a window 1080 high less the bar). Type has a
+   floor in rem so it stays readable. src/scripts/panels.js snaps one panel per scroll from 900 px wide, when every
+   panel fits. Below that the page scrolls normally and the panels are laid out for a phone (see the end).
+   ============================================================ */
+
+[hidden] {
+  display: none !important;
+}
+
+main.site {
+  --u: min(100vw / 1920, (100svh - var(--topbar)) / 1024);
+  max-width: none;
+  padding: 0;
+}
+
+/* Public pages fill the window, so the footer sits at the bottom of a short page. */
+.site > section {
+  min-height: calc(100svh - var(--topbar));
+  padding: 0 var(--gutter);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  scroll-margin-top: var(--topbar);
+}
+
+html:not(.snap) .site > section + section {
+  border-top: 1px solid var(--line);
+}
+
+/* One panel per scroll. src/scripts/panels.js adds `snap` to <html> when every panel fits in the window. */
+html.snap {
+  scroll-snap-type: y mandatory;
+  scroll-padding-top: var(--topbar);
+}
+html.snap .site > section {
+  scroll-snap-align: start;
+  scroll-margin-top: 0;
+}
+html.snap .footer {
+  scroll-snap-align: end;
+}
+
+.site h2 {
+  font-size: max(1.25rem, calc(24 * var(--u)));
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  line-height: 1.3;
+}
+
+/* ---------- Buttons: a thin outline; the way to reach me is the one in the link colour ---------- */
+
+.cta {
+  display: inline-flex;
+  align-items: center;
+  min-height: max(2.5rem, calc(44 * var(--u)));
+  padding: 0 max(0.9rem, calc(18 * var(--u)));
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  font-size: max(0.9375rem, calc(16 * var(--u)));
+  text-decoration: none;
+  cursor: pointer;
+}
+.cta:hover {
+  border-color: var(--muted);
+}
+.cta-primary {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.cta-primary:hover {
+  border-color: var(--fg);
+  color: var(--fg);
+}
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(12 * var(--u));
+  margin-top: calc(36 * var(--u));
+}
+
+/* ---------- 1. Splash ---------- */
+
+.hero-grid {
+  display: grid;
+  grid-template-columns: calc(550 * var(--u)) calc(860 * var(--u));
+  align-items: center;
+  justify-content: center;
+  padding-left: calc(150 * var(--u));
+  /* The drawing stands a little above the middle of the panel. */
+  padding-bottom: calc(38 * var(--u));
+}
+.hero-text {
+  /* A little above the middle of the loop, as drawn. */
+  padding-bottom: calc(130 * var(--u));
+}
+.hero h1 {
+  font-size: max(2rem, calc(48 * var(--u)));
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+.tdl {
+  margin-top: calc(10 * var(--u));
+  font-size: max(1.25rem, calc(26 * var(--u)));
+  color: var(--text-3);
+  word-spacing: 0.12em;
+}
+.tdl a,
+.tdl span {
+  color: inherit;
+  text-decoration: none;
+  transition: color 0.2s;
+}
+
+/* The loop. Its greys are mixes of --fg and --bg, so it draws in both themes. */
+.loop {
+  --m1: color-mix(in srgb, var(--fg) 1%, var(--bg));
+  --m5: color-mix(in srgb, var(--fg) 5%, var(--bg));
+  --m6: color-mix(in srgb, var(--fg) 6%, var(--bg));
+  --m10: color-mix(in srgb, var(--fg) 10%, var(--bg));
+  --m12: color-mix(in srgb, var(--fg) 12%, var(--bg));
+  --m20: color-mix(in srgb, var(--fg) 20%, var(--bg));
+  --m60: color-mix(in srgb, var(--fg) 60%, var(--bg));
+  --m78: color-mix(in srgb, var(--fg) 78%, var(--bg));
+  --m94: color-mix(in srgb, var(--fg) 94%, var(--bg));
+  display: block;
+  width: calc(860 * var(--u));
+  height: auto;
+  overflow: visible;
+}
+.loop .arcs {
+  fill: none;
+  stroke: var(--text-3);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+.loop .head {
+  fill: none;
+  stroke: var(--text-3);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.loop .art {
+  transition: opacity 0.25s;
+}
+.loop .hand {
+  font-family: var(--font-ui);
+  font-size: 16px;
+}
+.loop .hand.s {
+  font-size: 12.5px;
+}
+
+/* Pointer or keyboard focus on a word or a drawing keeps that pair bright and steps the other two back. */
+.hero[data-on="think"] .art:not([data-k="think"]),
+.hero[data-on="do"] .art:not([data-k="do"]),
+.hero[data-on="learn"] .art:not([data-k="learn"]) {
+  opacity: 0.3;
+}
+.hero[data-on="think"] .tdl [data-k="think"],
+.hero[data-on="do"] .tdl [data-k="do"],
+.hero[data-on="learn"] .tdl [data-k="learn"] {
+  color: var(--fg);
+}
+
+/* ---------- Our own drawings: the icons ---------- */
+
+/* Closed outlines that hide what is behind them; line widths are in screen pixels at every size. */
+.ic {
+  display: block;
+  overflow: visible;
+  fill: var(--icbg, var(--bg));
+  stroke: currentColor;
+  stroke-width: var(--sw, 1.75px);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ic * {
+  vector-effect: non-scaling-stroke;
+}
+.ic .n {
+  fill: none;
+}
+.ic .f {
+  fill: currentColor;
+}
+.ic .alt {
+  fill: color-mix(in srgb, currentColor 18%, var(--icbg, var(--bg)));
+}
+.ic .d {
+  fill: none;
+  stroke: var(--text-3);
+  stroke-width: var(--sd, 1.2px);
+}
+.ic .dm {
+  stroke: var(--text-3);
+  stroke-width: var(--sd, 1.2px);
+}
+/* The quieter second layer shows only at card size. */
+.ic:not(.big) :is(.d, .x) {
+  display: none;
+}
+
+/* ---------- 2. Work ---------- */
+
+.work-inner {
+  position: relative;
+  width: calc(1328 * var(--u));
+  max-width: 100%;
+  margin-inline: auto;
+}
+.work h2 {
+  margin-bottom: calc(56 * var(--u));
+}
+
+.cards {
+  list-style: none;
+  display: flex;
+  height: calc(420 * var(--u));
+}
+.card-item {
+  position: relative;
+  flex: none;
+  width: calc(280 * var(--u));
+  height: 100%;
+  margin-right: calc(-18 * var(--u));
+  transform: translateX(var(--push, 0)) perspective(calc(1500 * var(--u))) rotateY(-38deg);
+  transition: transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.card-item:last-child {
+  margin-right: 0;
+}
+/* The card that is up turns to face the viewer and rises; the others move aside. */
+.card-item:is(:hover, :has(:focus-visible), .is-up) {
+  z-index: 5;
+  transform: translateY(calc(-26 * var(--u))) scale(1.07);
+}
+.card-item.is-before {
+  --push: calc(-46 * var(--u));
+}
+.card-item.is-after {
+  --push: calc(46 * var(--u));
+}
+/* A plain ground a little wider than the card keeps the dots from touching it. */
+.card-item::before {
+  content: "";
+  position: absolute;
+  inset: calc(-6 * var(--u));
+  z-index: -1;
+  border-radius: calc(var(--radius) + 6px);
+  background: var(--bg);
+  opacity: 0;
+  transition: opacity 0.35s;
+}
+.card-item:is(:hover, :has(:focus-visible), .is-up)::before {
+  opacity: 1;
+}
+
+.card {
+  --icbg: var(--surface);
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg-sunken);
+  border: 1.25px solid var(--border);
+  border-radius: var(--radius);
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 0.35s;
+}
+.card-item:is(:hover, .is-up) .card,
+.card:focus-visible {
+  border-color: var(--fg);
+}
+.card-art {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+.card-art .ic {
+  width: calc(150 * var(--u));
+  height: calc(150 * var(--u));
+  min-width: 4.5rem;
+  min-height: 4.5rem;
+  --icbg: var(--surface);
+}
+.card-text {
+  display: flex;
+  flex-direction: column;
+  padding: calc(16 * var(--u)) calc(18 * var(--u));
+}
+.card-name {
+  font-size: max(1rem, calc(20 * var(--u)));
+  font-weight: 600;
+  line-height: 1.3;
+}
+.card-what {
+  margin-top: calc(4 * var(--u));
+  min-height: calc(58 * var(--u));
+  font-size: max(0.8125rem, calc(13.5 * var(--u)));
+  line-height: 1.45;
+  color: var(--muted);
+}
+.card-stack {
+  display: none;
+  font-family: var(--font-mono);
+  font-size: max(0.75rem, calc(12 * var(--u)));
+  color: var(--text-3);
+}
+html:not(.js) .card-stack {
+  display: block;
+  margin-top: calc(6 * var(--u));
+}
+.card-status {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: calc(10 * var(--u));
+  font-family: var(--font-mono);
+  font-size: max(0.75rem, calc(12 * var(--u)));
+  color: var(--text-3);
+}
+
+/* Under the row: the selected project, one line and its stack, with a faint large copy of its drawing behind. */
+.work-text {
+  position: relative;
+  width: calc(760 * var(--u));
+  max-width: 100%;
+  min-height: calc(220 * var(--u));
+  margin: calc(126 * var(--u)) auto 0;
+  text-align: center;
+}
+.about {
+  position: relative;
+}
+.ghost {
+  position: absolute;
+  left: 50%;
+  top: calc(-170 * var(--u));
+  z-index: -1;
+  width: calc(370 * var(--u));
+  height: calc(370 * var(--u));
+  margin-left: calc(-185 * var(--u));
+  color: var(--fg);
+  opacity: 0.05;
+  pointer-events: none;
+  --icbg: transparent;
+  --sw: 2px;
+  --sd: 1.5px;
+}
+.ghost .ic {
+  width: 100%;
+  height: 100%;
+}
+.about h3 {
+  font-size: max(1.25rem, calc(26 * var(--u)));
+  font-weight: 600;
+}
+.about p {
+  margin-top: calc(8 * var(--u));
+  font-size: max(0.9375rem, calc(16 * var(--u)));
+  color: var(--muted);
+}
+.about p.about-stack {
+  margin-top: calc(12 * var(--u));
+  font-family: var(--font-mono);
+  font-size: max(0.75rem, calc(13 * var(--u)));
+  color: var(--text-3);
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(18 * var(--u));
+  margin-top: calc(8 * var(--u));
+}
+html:not(.js) .controls,
+html:not(.js) .work-text {
+  display: none;
+}
+.round {
+  display: grid;
+  place-items: center;
+  width: max(2.5rem, calc(44 * var(--u)));
+  height: max(2.5rem, calc(44 * var(--u)));
+  padding: 0;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  color: var(--fg);
+  font-size: 1.125rem;
+  line-height: 1;
+}
+.round:hover {
+  border-color: var(--muted);
+}
+.dashes {
+  display: flex;
+  gap: calc(8 * var(--u));
+}
+.dashes i {
+  width: calc(22 * var(--u));
+  height: 2px;
+  background: var(--border);
+}
+.dashes i.on {
+  background: var(--fg);
+}
+
+/* ---------- 3. Writing ---------- */
+
+/* The list is sized by the window (src/styles/posts.css), by the same width term as on the blog, and no bigger than
+   lets six posts, the heading and the link fit the room this panel has: the room (window less the bar) less the heading
+   and 64 px for what does not scale (hairlines, the smallest text), over the list's height in design pixels. Whichever
+   is smaller. */
+@media (min-width: 900px) {
+  .writing-inner {
+    --pu-page: min(
+      calc(var(--list-ratio) * 100vw / 1920),
+      calc((100svh - var(--topbar) - 34 * var(--u) - 64px) / var(--list-height))
+    );
+  }
+}
+.writing-inner {
+  --pu: var(--pu-page);
+  width: calc(var(--list-column) * var(--pu));
+  max-width: 100%;
+  margin-inline: auto;
+}
+.writing .posts {
+  margin-top: calc(26 * var(--pu));
+}
+.writing .more {
+  margin-top: calc(16 * var(--pu));
+  font-size: max(0.85rem, calc(16 * var(--pu)));
+}
+.writing .more a {
+  text-decoration: none;
+}
+.writing .more a:hover {
+  text-decoration: underline;
+}
+.writing .empty {
+  margin-top: calc(26 * var(--u));
+  padding-block: 1rem;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+}
+
+/* ---------- 4. Contact ---------- */
+
+/* The last panel leaves room for the footer, so panel and footer are one screen. */
+.site > .contact {
+  min-height: calc(100svh - var(--topbar) - 2.56rem - 1px);
+}
+.contact-inner {
+  width: calc(984 * var(--u));
+  max-width: 100%;
+  margin-inline: auto;
+}
+.contact-line {
+  margin-bottom: calc(88 * var(--u));
+  text-align: center;
+  font-size: max(1.25rem, calc(24 * var(--u)));
+  font-weight: 600;
+  line-height: 1.3;
+}
+/* Three above and two below, the lower row set in by half a step, like bricks. */
+.bricks {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  row-gap: calc(61 * var(--u));
+}
+.brick {
+  grid-column: span 2;
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  color: var(--fg);
+  text-decoration: none;
+}
+.brick:nth-child(4) {
+  grid-column: 2 / span 2;
+}
+.brick:nth-child(5) {
+  grid-column: 4 / span 2;
+}
+.brick-pic {
+  display: grid;
+  place-items: center;
+  width: max(4.5rem, calc(96 * var(--u)));
+  height: max(4.5rem, calc(96 * var(--u)));
+}
+.brick-pic .ic {
+  width: 100%;
+  height: 100%;
+  --icbg: transparent;
+}
+/* A brand mark is the company's own shape in plain white or black: it never takes the text colour, so no
+   dimming, tinting or other effect on its item can reach it. */
+.brick-pic .logo {
+  width: 87.5%;
+  height: 87.5%;
+  fill: var(--logo);
+}
+.brick-name {
+  margin-top: calc(18 * var(--u));
+  font-size: max(1rem, calc(17 * var(--u)));
+  font-weight: 600;
+}
+.brick-detail {
+  font-size: max(0.9375rem, calc(16 * var(--u)));
+  color: var(--text-3);
+}
+/* Pointer or focus on one steps the others' text and drawings back; a logo stays as it is. */
+.bricks:has(.brick:is(:hover, :focus-visible)) .brick:not(:hover, :focus-visible) {
+  color: var(--text-3);
+}
+.brick-name,
+.brick-pic {
+  transition: color 0.2s;
+}
+
+/* ---------- Less motion: nothing moves ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .card-item,
+  .card-item:is(:hover, :has(:focus-visible), .is-up),
+  .card-item.is-before,
+  .card-item.is-after {
+    transform: none;
+  }
+  .card-item::before {
+    display: none;
+  }
+}
+
+/* ---------- Small windows: the page scrolls normally ---------- */
+
+@media (max-width: 899px) {
+  main.site {
+    --u: 1px;
+  }
+  .site > section {
+    min-height: 0;
+    padding-block: 3rem;
+  }
+  .site > .contact {
+    min-height: 0;
+    padding-bottom: 3rem;
+  }
+  .hero-grid {
+    grid-template-columns: minmax(0, 1fr);
+    padding-left: 0;
+    gap: 2.5rem;
+  }
+  .hero-text {
+    padding-bottom: 0;
+  }
+  .hero h1 {
+    font-size: 2.25rem;
+  }
+  .tdl {
+    font-size: 1.375rem;
+  }
+  .hero-actions {
+    gap: 0.75rem;
+    margin-top: 1.5rem;
+  }
+  .cta {
+    min-height: 2.75rem;
+    padding: 0 1rem;
+    font-size: 1rem;
+  }
+  .loop {
+    width: 100%;
+    max-width: 30rem;
+    margin-inline: auto;
+  }
+
+  .site h2 {
+    font-size: 1.5rem;
+  }
+  .work-inner {
+    width: auto;
+    margin-inline: calc(-1 * var(--gutter));
+  }
+  .work h2 {
+    margin: 0 var(--gutter) 1.25rem;
+  }
+  /* A sideways row that snaps; the cards face front. */
+  .cards {
+    height: auto;
+    gap: 1rem;
+    padding: 0.5rem var(--gutter);
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: var(--gutter);
+    overscroll-behavior-x: contain;
+  }
+  .card-item,
+  .card-item:is(:hover, :has(:focus-visible), .is-up),
+  .card-item.is-before,
+  .card-item.is-after {
+    width: min(78vw, 17rem);
+    height: auto;
+    margin-right: 0;
+    transform: none;
+    scroll-snap-align: center;
+  }
+  .card-item::before {
+    display: none;
+  }
+  .card {
+    height: 100%;
+  }
+  .card-art {
+    flex: none;
+    height: 9rem;
+  }
+  .card-art .ic {
+    width: 6rem;
+    height: 6rem;
+  }
+  .card-text {
+    padding: 1rem;
+  }
+  .card-name {
+    font-size: 1.1875rem;
+  }
+  .card-what {
+    min-height: 0;
+    font-size: 0.9375rem;
+  }
+  .card-status,
+  .card-stack {
+    font-size: 0.8125rem;
+  }
+  .card.is-selected {
+    border-color: var(--fg);
+  }
+  .work-text {
+    width: auto;
+    min-height: 0;
+    margin: 1.5rem var(--gutter) 0;
+  }
+  .ghost {
+    display: none;
+  }
+  .about {
+    text-align: left;
+  }
+  .about h3 {
+    font-size: 1.25rem;
+  }
+  .about p {
+    font-size: 1rem;
+  }
+  .about p.about-stack {
+    font-size: 0.8125rem;
+  }
+  .controls {
+    gap: 1rem;
+    margin-top: 1.5rem;
+  }
+  .dashes i {
+    width: 1.25rem;
+  }
+  .round {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+
+  .writing-inner,
+  .contact-inner {
+    width: 100%;
+  }
+  .writing .more {
+    margin-top: 1rem;
+  }
+
+  .contact-line {
+    margin-bottom: 2rem;
+    font-size: 1.375rem;
+  }
+  .bricks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 2rem;
+  }
+  .brick,
+  .brick:nth-child(4),
+  .brick:nth-child(5) {
+    grid-column: auto;
+  }
+  .brick:nth-child(5) {
+    grid-column: 1 / -1;
+  }
+  .brick-pic {
+    width: 4.5rem;
+    height: 4.5rem;
+  }
+  .brick-name {
+    margin-top: 0.75rem;
+    font-size: 1rem;
+  }
+  .brick-detail {
+    font-size: 0.875rem;
+    overflow-wrap: anywhere;
+  }
+}

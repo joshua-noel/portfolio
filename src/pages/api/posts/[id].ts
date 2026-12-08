@@ -23,6 +23,7 @@ export const PUT: APIRoute = async ({ params, request }) => {
     body_md: String(body.body_md ?? ""),
     excerpt: body.excerpt ? String(body.excerpt) : null,
     cover_image: body.cover_image ? String(body.cover_image) : null,
+    cover_light: body.cover_light ? String(body.cover_light) : null,
     status,
     published_at: fromDatetimeLocal(String(body.published_at ?? "")),
   });

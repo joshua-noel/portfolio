@@ -50,7 +50,7 @@ A navigation inside Learn is a cross-document view transition (`@view-transition
 
 ## Forbidden
 
-No pills or chips (except the capsule and the two round buttons of the shelf on the landing page, below), no cards with borders and shadows, no gradients, glows or shadows, no coloured left borders, no badges, no emoji, no decorative icons, no small-caps eyebrow labels, no tinted callout boxes, no hover lifts, no rounded-everything (radius is 4px at most), no marketing sentences or taglines, no oversized hero type. A note is a plain indented paragraph with a bold lead-in. Objectives are a plain list under a plain heading. Buttons are plain text or a thin outline. Current item: the link colour, nothing else (no bar, no box, no weight). The only icons are the functional ones: search, theme, lock, the play mark of a video.
+No pills or chips (except the capsule and the two round buttons of the shelf on the landing page, below), no cards with borders and shadows, no gradients, glows or shadows, no coloured left borders, no badges, no emoji, no decorative icons, no small-caps eyebrow labels, no tinted callout boxes, no hover lifts, no rounded-everything (radius is 4px at most), no marketing sentences or taglines, no oversized hero type. A note is a plain indented paragraph with a bold lead-in. Objectives are a plain list under a plain heading. Buttons are plain text or a thin outline. Current item: the link colour, nothing else (no bar, no box, no weight). The only icons are the functional ones: search, theme, lock, the play mark of a video. (The landing page of the main site has four approved exceptions, at the end of this file.)
 
 ## The shelf on the landing page (the one rich object)
 
@@ -67,3 +67,26 @@ The rules above are for the page. The shelf is an object, and it may be rich, ne
 ### The design page
 
 Design a book here, then put it on the shelf. `src/lab/books.astro` is a page of the dev server only: `astro.config.mjs` adds its route (`/lab/books` on the lecture host) when the command is `dev`, never in a build, so it is not in the production bundle and not reachable on the lecture host (a test builds the site and asks for it). It shows every book closed, lifted and turned, at 1x and 2x, on the dark and the light page; each illustration alone, large; a locked book, a very long and a very short title; thirty books in a row. Iterate there: screenshot, look, fix, repeat; the shelf uses the same `BookFaces.astro`.
+
+## The landing page of the main site (approved exceptions)
+
+The main site's landing page is four panels (splash, work, writing, contact) over a faint dot grid. Joshua approved it over seven rounds of mocks, and four of its objects break the "Forbidden" list above on purpose, the way the shelf does. They are exceptions, not precedents: nothing else on the site may use them. `src/styles/landing.css` is the file; `test/learn-contrast.test.ts` and `test/site-unify.test.ts` hold it to the rules below.
+
+- **The loop** (splash): a whiteboard, a toolbox and a bookcase drawn as one picture and joined by three thin curved arrows, from Joshua's own blog drawings. They are decorative icons. Pointer or keyboard focus on a word of "Think. Do. Learn." or on a drawing keeps that pair bright and steps the other two back (opacity). The whiteboard's handwriting is plain SVG text in the site font. Its greys are mixes of `--fg` and `--bg`, so it draws in both themes.
+- **The project cards** (work): five cards in a row, each turned (`rotateY(-38deg)`), with a thin `--border` outline on `--bg-sunken`. The card under the pointer or the keyboard turns to face the viewer and rises, and its neighbours move aside (a hover lift, and a card with a border). The icons are our own line drawings in the text colour; a faint large copy of the selected one stands behind its text. Two round buttons and five dashes move the selection.
+- **The dot grid** (every panel of the landing page, and the blog's index): small dots on a 40 px grid behind the page; the dots near the pointer grow and brighten. Nothing else: no blur, no glow, no colour.
+- **The contact drawings** (contact): five items like bricks, each with a large picture. The envelope and the page are our own drawings in the text colour; the three brand logos are the company's shape in plain white (dark theme) or plain black (light theme), `--logo`. When the pointer is on one item, the others' text and drawings step back to `--text-3`; a logo is never dimmed, tinted or altered.
+
+The blog's index lists its posts the same way as the Writing panel (one component, `src/components/PostList.astro`, with its own `posts.css` and `post-list.js`): every post a row, one open, all of them, scrolling normally. It and the landing page share the dot grid (`src/components/DotGrid.astro`, `dots.css`, `dots.js`).
+
+A post picture may have a light version (a second file, for the light theme). The post's cover has its own field (`posts.cover_light`, migration 007); a picture in the text says so on its address in the Markdown, `![text](/uploads/dark.webp#light=/uploads/light.webp)`, and the renderer (`src/lib/light-pictures.ts`) accepts only one of the site's own upload addresses there. The page then has two lazy `<img>` elements, `pic-dark` and `pic-light`, and `blog.css` hides the one that does not match `data-theme`, so only the one on show is fetched. A picture without a light version is drawn exactly as before.
+
+The rules they keep, which are the rules of the shelf:
+
+- **No colour.** Greys and the one link colour; the only colours on the page are in the pictures a visitor opens (a post's cover). Every value is a token or a `color-mix` of `--fg` and `--bg` (and the brand logos' `--logo`); no hex or `rgb()` in the stylesheet.
+- **No glow, no shadow, no gradient.** The ground that keeps the dots from touching the raised card is a flat `--bg` layer, not a shadow. The grid is an SVG pattern.
+- **Nothing bounces.** One ease-out of 0.35 s, no overshoot, no spring that rings. Under `prefers-reduced-motion: reduce` nothing moves: the cards face front in a plain row, the opening of a post and the dots do not animate.
+- **Radius 4px at most** (`--radius`); the two round buttons are the shelf's own exception.
+- **System fonts only**, no font download and no request to another site.
+- **It works without scripts.** Without JavaScript every card, word, post and contact item is a link, the first post is open, and the page reads. Scripts add the pairing, the selection and its panel, the opening of a post, and the dots. With keyboard: Tab to every link and button; Left and Right move the selected project; Enter opens its panel and Escape closes it. From 900 px wide, one wheel turn is one panel (`src/scripts/panels.js`); below that the page scrolls normally, the row of cards scrolls sideways with snapping, the loop sits under the text and the contact items are two columns.
+- **Learn may be hidden** (`PORTFOLIO_LEARN_STEALTH`). Then the page neither links to Learn nor describes it: the work row shows "This site" in place of the Learn card, and the bookcase is a drawing, not a link.

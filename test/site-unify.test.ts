@@ -187,7 +187,7 @@ for (const theme of ["dark", "light"] as const) {
 }
 
 test("no stylesheet but tokens.css defines a colour or a font stack of the site", () => {
-  for (const name of ["chrome.css", "global.css", "blog.css"]) {
+  for (const name of ["chrome.css", "global.css", "blog.css", "landing.css", "posts.css", "dots.css"]) {
     const css = read(name);
     assert.doesNotMatch(css, /#[0-9a-fA-F]{3,8}\b/, `${name}: a hex colour`);
     assert.doesNotMatch(css, /\b(?:rgba?|hsla?|oklch|oklab)\(/, `${name}: a colour function`);
@@ -226,30 +226,34 @@ test("at 360 px wide nothing overflows sideways, on any host", { skip: NO_BROWSE
   }
 });
 
-test("the icons of the main site are one colour, the text colour of where they stand, in both themes", { skip: NO_BROWSER }, async () => {
+test("the drawings of the main site are in the text colour of where they stand, in both themes, and a brand logo is plain white or black", { skip: NO_BROWSER }, async () => {
   for (const theme of ["dark", "light"] as const) {
     const page = await pageAt("http://site.test/", theme);
     try {
-      const result = await page.evaluate<{ icons: number; bad: string[]; chips: string[] }>(`(() => {
+      const plain = theme === "dark" ? "rgb(255, 255, 255)" : "rgb(0, 0, 0)";
+      const result = await page.evaluate<{ icons: number; logos: number; bad: string[]; chips: string[] }>(`(() => {
         const bad = [], chips = [];
-        const icons = [...document.querySelectorAll(".work-icon svg, .contact-card-logo svg")];
+        const icons = [...document.querySelectorAll(".card-art .ic, .brick-pic .ic, .ghost .ic")];
         const fg = getComputedStyle(document.body).color;
         for (const svg of icons) {
-          const s = getComputedStyle(svg);
-          const p = svg.querySelector("path, circle");
-          const ps = getComputedStyle(p);
-          const ink = s.fill !== "none" ? ps.fill : ps.stroke;
-          if (s.color !== fg || ink !== fg) bad.push(svg.parentElement.className + " " + s.color + " " + ink);
+          const ink = getComputedStyle(svg.querySelector("path, circle, rect")).stroke;
+          if (getComputedStyle(svg).color !== fg || ink !== fg) bad.push(svg.parentElement.className + " " + ink);
+        }
+        // The contact drawings stand on the page itself, not on a chip. (A card has its own ground, by design.)
+        for (const svg of document.querySelectorAll(".brick-pic svg")) {
           for (let e = svg.parentElement; e && e !== document.body; e = e.parentElement) {
             const bg = getComputedStyle(e).backgroundColor;
             if (bg !== "rgba(0, 0, 0, 0)") chips.push(e.className + " " + bg);
           }
         }
-        return { icons: icons.length, bad, chips };
+        const logos = [...document.querySelectorAll(".brick-pic .logo")];
+        for (const logo of logos) if (getComputedStyle(logo).fill !== "${plain}") bad.push("logo " + getComputedStyle(logo).fill);
+        return { icons: icons.length, logos: logos.length, bad, chips };
       })()`);
-      assert.ok(result.icons >= 10, `${theme}: ${result.icons} icons`);
-      assert.deepEqual(result.bad, [], `${theme}: coloured icons`);
-      assert.deepEqual(result.chips, [], `${theme}: icons on a coloured chip`);
+      assert.ok(result.icons >= 12, `${theme}: ${result.icons} drawings`);
+      assert.equal(result.logos, 3);
+      assert.deepEqual(result.bad, [], `${theme}: a drawing is not in the text colour, or a logo is not plain`);
+      assert.deepEqual(result.chips, [], `${theme}: a contact drawing on a coloured chip`);
     } finally {
       await page.close();
     }
@@ -281,7 +285,7 @@ test("Chaperone is named, linked to its repository, and Access Broker is nowhere
     assert.doesNotMatch(res.text, gone, `${host}${path}`);
   }
   const home = (await server.request("site", "GET", "/")).text;
-  assert.match(home, /<a href="https:\/\/github\.com\/joshua-noel\/chaperone">Chaperone<\/a>/);
+  assert.match(home, /<a [^>]*href="https:\/\/github\.com\/joshua-noel\/chaperone"[^>]*>[\s\S]*?<h3 class="card-name">Chaperone<\/h3>/);
   assert.match(home, /Apache-2\.0/);
 });
 

@@ -1,0 +1,48 @@
+---
+// A post's cover picture: one <img> as it always was, or, when the post has a light version, two (`pic-dark` and
+// `pic-light`). src/styles/blog.css shows the one that matches the site's theme (the `data-theme` attribute, which the
+// theme button sets) and hides the other with display: none. A paired picture is lazy, both of them: an <img> that is
+// not lazy is fetched even when it is hidden, so only the lazy one stays unfetched until it is shown. A single picture
+// keeps the attributes its page gave it. The posts' own markup (src/lib/light-pictures.ts) does the same for a
+// picture in the text.
+interface Props {
+  /** The cover's file name in the uploads directory. */
+  name: string;
+  /** The light version's file name, when there is one. */
+  light?: string | null;
+  class?: string;
+  lazy?: boolean;
+}
+
+const { name, light, class: className, lazy = false } = Astro.props;
+const loading = lazy || light ? "lazy" : undefined;
+---
+
+{
+  light ? (
+    <>
+      <img
+        class:list={[className, "pic-dark"]}
+        src={`/uploads/${name}`}
+        alt=""
+        loading="lazy"
+        decoding="async"
+      />
+      <img
+        class:list={[className, "pic-light"]}
+        src={`/uploads/${light}`}
+        alt=""
+        loading="lazy"
+        decoding="async"
+      />
+    </>
+  ) : (
+    <img
+      class={className}
+      src={`/uploads/${name}`}
+      alt=""
+      loading={loading}
+      decoding={lazy ? "async" : undefined}
+    />
+  )
+}

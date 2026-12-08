@@ -25,12 +25,12 @@
 
 /* One link style for everything inside the blog that isn't a post row:
    prose, the not-found page and the way back to the index. */
-.blog-main a:not(.row) {
+.blog-main a:not(.post) {
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 0.18em;
 }
-.blog-main a:not(.row):hover {
+.blog-main a:not(.post):hover {
   color: var(--fg);
 }
 
@@ -45,10 +45,6 @@
 
 .blog-main > h1 {
   margin-bottom: 2rem;
-}
-
-.blog-main > h1 + .row {
-  border-top: 1px solid var(--line);
 }
 
 .post-empty {
@@ -374,4 +370,14 @@ html:has(.image-overlay[open]) {
   .image-overlay {
     transition: none;
   }
+}
+
+/* --- A picture with a light version ------------------------------ */
+
+/* Two <img> elements, one per theme (src/components/PostPicture.astro, src/lib/light-pictures.ts). The theme is the
+   `data-theme` attribute on <html> (theme-init.js, theme.js), not the system setting: dark is the default, so the light
+   one is hidden unless the theme is light. Both are lazy, so the hidden one is not fetched. */
+:root[data-theme="light"] .pic-dark,
+:root:not([data-theme="light"]) .pic-light {
+  display: none;
 }

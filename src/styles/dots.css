@@ -1,0 +1,38 @@
+/* ============================================================
+   The dot grid behind a page (src/components/DotGrid.astro): the landing page and the blog's index.
+   ============================================================ */
+
+/* Behind the page, as the window's own picture: fixed, so the page scrolls over it. The dots near the pointer
+   (src/scripts/dots.js) are drawn on the canvas over it: they grow and brighten, nothing else. */
+.dot-grid,
+.dot-near {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  pointer-events: none;
+}
+.dot-grid circle {
+  fill: color-mix(in srgb, var(--fg) 15%, transparent);
+}
+:root[data-theme="light"] .dot-grid circle {
+  fill: color-mix(in srgb, var(--fg) 20%, transparent);
+}
+
+/* What sits over the grid has a ground of its own. */
+body:has(.dot-grid) .footer {
+  background: var(--bg);
+}
+
+/* Less motion: no effect at all. Touch has none either (src/scripts/dots.js). */
+@media (prefers-reduced-motion: reduce) {
+  .dot-near {
+    display: none;
+  }
+}
+@media (max-width: 899px) {
+  .dot-near {
+    display: none;
+  }
+}

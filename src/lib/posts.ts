@@ -2,6 +2,7 @@ import { randomBytes, timingSafeEqual } from "node:crypto";
 import { getDb, now } from "./db.ts";
 import { excerptFrom, renderMarkdown } from "./markdown.ts";
 import { slugify, uniqueSlug } from "./slug.ts";
+import { NAME_PATTERN } from "./uploads.ts";
 
 /** Everything a list view or a feed needs. Deliberately excludes the bodies. */
 export interface PostSummary {
@@ -10,6 +11,8 @@ export interface PostSummary {
   title: string;
   summary: string;
   cover_image: string | null;
+  /** The light-theme version of the cover, when there is one (a name in the uploads directory). */
+  cover_light: string | null;
   status: "draft" | "published";
   published_at: number | null;
   updated_at: number;
@@ -25,7 +28,7 @@ export interface Post extends PostSummary {
 // Listing a post costs a few hundred bytes; selecting * costs its entire
 // rendered body, times however many posts are on the page.
 const SUMMARY_COLUMNS =
-  "id, slug, title, summary, cover_image, status, published_at, updated_at";
+  "id, slug, title, summary, cover_image, cover_light, status, published_at, updated_at";
 
 /**
  * Published *and* due: a published_at in the future keeps a post out of the
@@ -48,6 +51,14 @@ export function listPublished(limit = 50): PostSummary[] {
         LIMIT ?`,
     )
     .all(now(), limit) as unknown as PostSummary[];
+}
+
+/** How many posts `listPublished` could return: for "All N posts". */
+export function countPublished(): number {
+  const row = getDb()
+    .prepare(`SELECT COUNT(*) AS n FROM posts WHERE ${PUBLIC_WHERE}`)
+    .get(now()) as { n: number };
+  return row.n;
 }
 
 export function getPublishedBySlug(slug: string): Post | undefined {
@@ -172,6 +183,8 @@ export interface PostInput {
   body_md: string;
   excerpt: string | null;
   cover_image: string | null;
+  /** Dropped (stored as none) unless it names a file the upload route could have made. */
+  cover_light?: string | null;
   status: "draft" | "published";
   published_at: number | null;
 }
@@ -207,7 +220,7 @@ export async function savePost(id: number, input: PostInput): Promise<Post> {
     .prepare(
       `UPDATE posts
           SET slug = ?, title = ?, body_md = ?, body_html = ?, excerpt = ?,
-              summary = ?, cover_image = ?, status = ?, published_at = ?,
+              summary = ?, cover_image = ?, cover_light = ?, status = ?, published_at = ?,
               updated_at = ?
         WHERE id = ?`,
     )
@@ -219,6 +232,10 @@ export async function savePost(id: number, input: PostInput): Promise<Post> {
       excerpt,
       summary,
       input.cover_image,
+      // A light cover needs a cover, and only an upload name of our own.
+      input.cover_image && input.cover_light && NAME_PATTERN.test(input.cover_light)
+        ? input.cover_light
+        : null,
       input.status,
       publishedAt,
       now(),

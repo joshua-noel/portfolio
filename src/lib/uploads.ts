@@ -32,7 +32,7 @@ const SIGNATURES: Record<string, (bytes: Uint8Array) => boolean> = {
 export const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
 
 /** Content-hashed names: free dedupe, immutable caching, no user input in a path. */
-const NAME_PATTERN = /^[0-9a-f]{16}\.(webp|jpg|png|gif|avif)$/;
+export const NAME_PATTERN = /^[0-9a-f]{16}\.(webp|jpg|png|gif|avif)$/;
 
 export function saveUpload(bytes: Uint8Array, mime: string): string {
   const extension = EXTENSIONS[mime];

@@ -1,10 +1,11 @@
 ---
+import DotGrid from "../../components/DotGrid.astro";
+import PostList from "../../components/PostList.astro";
 import PublicFooter from "../../components/PublicFooter.astro";
 import SiteHeader from "../../components/SiteHeader.astro";
 import Base from "../../layouts/Base.astro";
 import { getConfig } from "../../lib/config.ts";
-import { formatDate, isoDate } from "../../lib/format.ts";
-import { listPublished, summaryOf } from "../../lib/posts.ts";
+import { listPublished } from "../../lib/posts.ts";
 
 const { blogUrl } = getConfig();
 const posts = listPublished();
@@ -16,23 +17,16 @@ const posts = listPublished();
   canonical={blogUrl}
 >
   <SiteHeader site="blog" current="writing" />
+  <DotGrid />
 
-  <main class="blog-main" id="main">
+  <main class="blog-main blog-main--list" id="main">
     <h1>Writing</h1>
 
     {
       posts.length === 0 ? (
         <p class="post-empty">Nothing published yet.</p>
       ) : (
-        posts.map((post) => (
-          <a class="row" href={`/${post.slug}`}>
-            <span class="row-title">{post.title}</span>
-            <time class="row-date" datetime={isoDate(post.published_at)}>
-              {formatDate(post.published_at)}
-            </time>
-            <span class="row-sum">{summaryOf(post)}</span>
-          </a>
-        ))
+        <PostList posts={posts} base="" />
       )
     }
   </main>
