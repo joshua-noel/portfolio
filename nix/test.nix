@@ -106,7 +106,7 @@ testers.runNixOSTest {
         assert 'id="work"' in page
         assert "From the VM" in page
         assert '/from-the-vm"' in page
-        assert "Let's talk." in page
+        assert "Get in contact with me" in page
         assert 'href="mailto:noelejoshua@gmail.com"' in page
         assert 'href="https://wa.me/18687260860"' in page
         assert 'href="https://www.linkedin.com/in/noelejoshua/"' in page
