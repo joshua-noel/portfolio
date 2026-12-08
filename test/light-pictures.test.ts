@@ -179,3 +179,18 @@ test("migration 007 adds the light cover column to a database made by the code b
     },
   );
 });
+
+test("raw HTML pictures: srcset, sizes and id are left off both copies, so the light one shows and no id is twice on the page", async () => {
+  const html = await renderMarkdown(
+    `<img src="${DARK}#light=${LIGHT}" srcset="/uploads/aaaaaaaaaaaaaaaa.webp 2x" sizes="100vw" id="fig" alt="r" class="mine">`,
+  );
+  assert.equal(
+    html,
+    `<img src="${DARK}" alt="r" class="mine pic-dark" loading="lazy"><img src="${LIGHT}" alt="r" class="mine pic-light" loading="lazy">`,
+  );
+  // A raw picture without the fragment keeps all of its attributes.
+  assert.equal(
+    await renderMarkdown(`<img src="${DARK}" srcset="/a 2x" sizes="100vw" id="fig">`),
+    `<img src="${DARK}" srcset="/a 2x" sizes="100vw" id="fig">`,
+  );
+});

@@ -138,9 +138,10 @@ const postData = JSON.stringify({
         <button type="button" id="body-light-pick">Choose light version</button>
         <button type="button" class="button" id="body-light-clear" hidden>Remove</button>
       </div>
+      <img class="cover-preview" id="body-light-preview" alt="" hidden />
       <span class="hint" id="body-light-hint">
-        Pick the picture (it starts on the one you added last), then its light version. By
-        hand, in Markdown: <code
+        Pick the picture (it starts on the one you added last; a small copy of it shows
+        below), then its light version. By hand, in Markdown: <code
           >![text](/uploads/dark.webp#light=/uploads/light.webp)</code
         >.
       </span>

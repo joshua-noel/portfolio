@@ -597,11 +597,12 @@ test(
         ),
         "button",
       );
+      // No state is half said: a row never closes in place, so nothing is aria-expanded, before or after a click.
       assert.equal(
-        await page.evaluate<string>(
-          `document.querySelectorAll("#writing .post")[1].getAttribute("aria-expanded")`,
+        await page.evaluate<number>(
+          `document.querySelectorAll("#writing [aria-expanded]").length`,
         ),
-        "false",
+        0,
       );
       assert.equal(
         await page.evaluate<boolean>(
@@ -619,6 +620,39 @@ test(
         await page.evaluate<string>(`location.href`),
         HOME,
         "it opened in place",
+      );
+      assert.equal(
+        await page.evaluate<number>(
+          `document.querySelectorAll("#writing [aria-expanded]").length`,
+        ),
+        0,
+      );
+      assert.deepEqual(
+        await page.evaluate<(string | null)[]>(
+          `[...document.querySelectorAll("#writing .post")].map((p) => p.getAttribute("role"))`,
+        ),
+        ["button", "button", null, "button", "button", "button"],
+        "closed rows are buttons, the open one is a link",
+      );
+      // Space: on the open row it is left to the browser (it scrolls the page, it does not follow the link); on a closed
+      // row it presses the button, which opens it.
+      await page.evaluate(
+        `window.__space = []; document.addEventListener("keydown", (e) => { if (e.key === " ") window.__space.push([!!e.target.closest(".post")?.classList.contains("is-open"), false]); }, true); document.addEventListener("keydown", (e) => { if (e.key === " ") window.__space.at(-1)[1] = e.defaultPrevented; })`,
+      );
+      await page.evaluate(`document.querySelector("#writing .post.is-open").focus()`);
+      await page.press(" ");
+      await page.evaluate(`document.querySelectorAll("#writing .post")[1].focus()`);
+      await page.press(" ");
+      assert.deepEqual(await page.evaluate<unknown[]>(`window.__space`), [
+        [true, false],
+        [false, true],
+      ]);
+      assert.equal(await page.evaluate<string>(`location.href`), HOME);
+      assert.deepEqual(await open(), [1], "Space opened the closed row");
+      await page.click("#writing .post:nth-of-type(3) .post-row");
+      await page.waitFor(
+        `document.querySelectorAll("#writing .post")[2].classList.contains("is-open")`,
+        "the third row open again",
       );
       // Only the open block's picture and text are seen.
       await page.settle();

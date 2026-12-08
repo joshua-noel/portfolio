@@ -19,6 +19,10 @@ import { NAME_PATTERN } from "./uploads.ts";
  * and a name the upload route makes (NAME_PATTERN). Anything else after
  * `#light=` is dropped: the picture is one ordinary picture with the address
  * it had before the fragment, and the value goes nowhere else.
+ *
+ * Raw HTML `<img src="…#light=…">` is paired too. The two copies must not carry `srcset` or `sizes` (the browser would
+ * pick from the dark set and never show the light `src`) or an `id` (it would be on the page twice, and one copy is
+ * always hidden): all three are left off both copies. There is no wrapper to move the `id` to, so it is dropped.
  */
 
 const PAIRING = /^([^#]*)#light=([\s\S]*)$/;
@@ -57,14 +61,15 @@ export function rehypeLightPictures() {
         const classes = Array.isArray(node.properties.className)
           ? node.properties.className
           : [];
+        const { srcSet: _set, sizes: _sizes, id: _id, ...shared } = node.properties;
         const dark = {
-          ...node.properties,
+          ...shared,
           src: base,
           className: [...classes, "pic-dark"],
           loading: "lazy",
         };
         const light = {
-          ...node.properties,
+          ...shared,
           src: `${UPLOAD}${name}`,
           className: [...classes, "pic-light"],
           loading: "lazy",

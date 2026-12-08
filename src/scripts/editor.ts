@@ -2,6 +2,7 @@ import { Crepe } from "@milkdown/crepe";
 import "@milkdown/crepe/theme/common/style.css";
 import "@milkdown/crepe/theme/frame.css";
 import { toDatetimeLocal } from "../lib/format.ts";
+import { bodyPictures, chooseTarget, withLight } from "./body-pictures.ts";
 
 type PostStatus = "draft" | "published";
 
@@ -250,46 +251,42 @@ const bodyTarget = el<HTMLSelectElement>("body-light-target");
 const bodyFile = el<HTMLInputElement>("body-light-file");
 const bodyPick = el<HTMLButtonElement>("body-light-pick");
 const bodyClear = el<HTMLButtonElement>("body-light-clear");
-const UPLOAD = "/uploads/[0-9a-f]{16}\\.[a-z0-9]+";
-const PICTURE = new RegExp(`(!\\[[^\\]]*\\]\\()(${UPLOAD})(#light=${UPLOAD})?(\\))`, "g");
+const bodyPreview = el<HTMLImageElement>("body-light-preview");
 
-interface BodyPicture {
-  url: string;
-  light: string | undefined;
-}
+/** The picture just put in the text, until the list has gone to it once (a later choice of the writer wins). */
+let freshPicture: string | undefined;
 
-function bodyPictures(markdown: string): BodyPicture[] {
-  return Array.from(markdown.matchAll(PICTURE), (m) => ({
-    url: m[2]!,
-    light: m[3]?.slice("#light=".length),
-  }));
-}
-
+/** The list names each picture by what a person knows it by: its place in the text, what the text calls it and a small copy of it. */
 function refreshBodyPictures(): void {
+  if (lastInserted !== undefined) {
+    freshPicture = lastInserted;
+    lastInserted = undefined;
+  }
   const pictures = bodyPictures(currentMarkdown());
-  const kept = bodyTarget.selectedIndex;
+  const urls = pictures.map((picture) => picture.url);
+  const target = chooseTarget(urls, bodyTarget.value || undefined, freshPicture);
+  if (freshPicture && urls.includes(freshPicture)) freshPicture = undefined;
   bodyTarget.replaceChildren(
     ...pictures.map((picture, i) => {
       const option = document.createElement("option");
-      option.value = String(i);
-      option.textContent = `Picture ${i + 1}: ${picture.url.slice("/uploads/".length)}${picture.light ? " (has a light version)" : ""}`;
+      option.value = picture.url;
+      const alt = /[a-z]/i.test(picture.alt) ? `, "${picture.alt.slice(0, 40)}"` : "";
+      option.textContent = `Picture ${i + 1} of ${pictures.length}${alt}${picture.light ? " (has a light version)" : ""}`;
       return option;
     }),
   );
-  const last = lastInserted ? pictures.map((p) => p.url).lastIndexOf(lastInserted) : -1;
-  bodyTarget.selectedIndex =
-    kept >= 0 && kept < pictures.length ? kept : last >= 0 ? last : pictures.length - 1;
+  bodyTarget.value = target ?? "";
   bodyPick.disabled = pictures.length === 0;
-  const chosen = pictures[bodyTarget.selectedIndex];
+  const chosen = pictures.find((picture) => picture.url === target);
   bodyClear.hidden = !chosen?.light;
+  bodyPreview.hidden = !chosen;
+  if (chosen && bodyPreview.getAttribute("src") !== chosen.url)
+    bodyPreview.src = chosen.url;
 }
 
-/** Writes (or, with none, removes) the light version of the picture at `index`, then puts the Markdown back. */
-async function setBodyLight(index: number, light: string | undefined): Promise<void> {
-  let n = -1;
-  const markdown = currentMarkdown().replace(PICTURE, (whole, open, url, _old, close) =>
-    ++n === index ? `${open}${url}${light ? `#light=${light}` : ""}${close}` : whole,
-  );
+/** Writes (or, with none, removes) the light version of the picture `url`, then puts the Markdown back. */
+async function setBodyLight(url: string, light: string | undefined): Promise<void> {
+  const markdown = withLight(currentMarkdown(), url, light);
   markDirty();
   if (shell.dataset.mode === "source") {
     source.value = markdown;
@@ -307,20 +304,18 @@ for (const event of ["focus", "pointerdown"])
 bodyTarget.addEventListener("change", refreshBodyPictures);
 bodyPick.addEventListener("click", () => {
   refreshBodyPictures();
-  if (bodyTarget.selectedIndex >= 0) bodyFile.click();
+  if (bodyTarget.value) bodyFile.click();
 });
 bodyFile.addEventListener("change", async () => {
   const file = bodyFile.files?.[0];
   bodyFile.value = "";
   if (!file) return;
-  const index = bodyTarget.selectedIndex;
-  const light = (await uploadImage(file)).replace("/uploads/", "");
-  await setBodyLight(index, `/uploads/${light}`);
+  // The picture is named before the upload: the list may move while it runs.
+  const url = bodyTarget.value;
+  const light = await uploadImage(file);
+  await setBodyLight(url, light);
 });
-bodyClear.addEventListener(
-  "click",
-  () => void setBodyLight(bodyTarget.selectedIndex, undefined),
-);
+bodyClear.addEventListener("click", () => void setBodyLight(bodyTarget.value, undefined));
 
 // --- preview link ----------------------------------------------------
 // The server makes, replaces and removes the link (POST and DELETE
