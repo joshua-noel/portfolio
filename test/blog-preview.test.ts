@@ -692,7 +692,7 @@ test("a database made by the code before the preview opens with the new code, ke
   }[];
   reopened.close();
   rmSync(stateDir, { recursive: true, force: true });
-  assert.equal(version, 6);
+  assert.equal(version, 7);
   assert.deepEqual(
     posts.map((p) => [p.slug, p.preview_token === null]),
     [

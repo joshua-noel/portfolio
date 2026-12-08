@@ -1,0 +1,190 @@
+/* ============================================================
+   A list of posts (src/components/PostList.astro): every post a row, one open. The landing page's Writing panel and
+   the blog's index are the same list at the same size, and it grows with the window like the Work panel.
+
+   THE KNOBS. Change these and nothing else. Lengths are in "design pixels": what they are at a ratio of 1, which is
+   the size at a window 1920 px wide. The whole list is multiplied by --pu (below) so that it follows the window.
+   ============================================================ */
+
+:root {
+  /* How big the list is, relative to the window. 1 = the design size at 1920 wide; it grows in proportion on wider
+     windows (0.9 at 1920 wide gives a 27 px title, a 586 px picture; at 2560 wide, a third more). Range 0.6 to 1.4. */
+  --list-ratio: 0.9;
+  /* The width of the list (and of the heading above it on the blog), in design pixels. Range 700 to 1300. */
+  --list-column: 986;
+  /* The share of the column the open post's picture takes, 0 to 1 (the text takes the rest). Range 0.4 to 0.75. */
+  --list-picture-share: 0.66;
+  /* The space above and below the open post's text and picture. Range 8 to 60. */
+  --list-open-padding: 26;
+  /* The space above and below the text of a closed row. Range 2 to 24. */
+  --list-row-padding: 10;
+  /* The gap between the open post's text and its picture. Range 12 to 100. */
+  --list-gap: 44;
+}
+
+/* ---- Everything below follows from the knobs. ---- */
+
+:root {
+  /* One design pixel at the window's size. On the blog: the ratio, never below 1 px (so the list does not shrink on
+     a window narrower than 1920) and growing with the width. The landing page's Writing panel overrides this
+     (src/styles/landing.css) with the same width term and a second one, so that six posts still fit one screen. */
+  --pu-page: max(calc(var(--list-ratio) * 1px), calc(var(--list-ratio) * 100vw / 1920));
+  /* How tall the list, its link and the space above it are, in design pixels, at most six posts: the landing panel
+     divides the room it has by this to find the biggest size that fits. */
+  --list-height: calc(
+    26 + 1 + 2 * var(--list-open-padding) + 2 +
+      max(var(--list-column) * var(--list-picture-share) * 0.5267 + 2, 170) + 5 *
+      (2 * var(--list-row-padding) + 27.4) + 42
+  );
+}
+
+/* On a phone the list is as it was: rem sizes (the rules at the end), and a design pixel is the ratio of a pixel. */
+@media (max-width: 899px) {
+  :root {
+    --pu-page: calc(var(--list-ratio) * 1px);
+  }
+}
+
+.posts {
+  --pu: var(--pu-page);
+}
+
+/* The blog's index is as wide as its list. */
+main.blog-main.blog-main--list {
+  max-width: calc(var(--list-column) * var(--pu-page) + 2 * var(--gutter));
+}
+
+.posts {
+  border-top: 1px solid var(--line);
+}
+.post {
+  display: block;
+  border-bottom: 1px solid var(--line);
+  color: inherit;
+  text-decoration: none;
+}
+/* The pointer lights the whole open block (all of it is the link): a ground a little wider than the column. */
+.post.is-open {
+  position: relative;
+  isolation: isolate;
+}
+.post.is-open::before {
+  content: "";
+  position: absolute;
+  inset: 0 calc(-20 * var(--pu));
+  z-index: -1;
+  background: var(--surface);
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.post.is-open:hover::before {
+  opacity: 1;
+}
+.post-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block: calc(var(--list-row-padding) * var(--pu));
+  font-size: max(0.9rem, calc(17 * var(--pu)));
+}
+.post:hover .post-title {
+  color: var(--accent);
+}
+.post-date,
+.post-open-date {
+  color: var(--text-3);
+  white-space: nowrap;
+}
+.post.is-open .post-row {
+  display: none;
+}
+
+/* The open post: larger, with its date, its title, its summary and its picture. It grows in place. */
+.post-open {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  transition:
+    grid-template-rows 0.35s cubic-bezier(0.2, 0.7, 0.2, 1),
+    visibility 0s 0.35s;
+}
+.post.is-open .post-open {
+  grid-template-rows: 1fr;
+  visibility: visible;
+  transition: grid-template-rows 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.post-open-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+.post-open-body {
+  display: grid;
+  grid-template-columns: 1fr;
+  align-items: center;
+  gap: calc(var(--list-gap) * var(--pu));
+  padding-block: calc(var(--list-open-padding) * var(--pu));
+}
+.post.has-cover .post-open-body {
+  grid-template-columns: minmax(0, 1fr) calc(var(--list-picture-share) * 100%);
+}
+.post-open-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.post-open-date {
+  font-size: max(0.85rem, calc(16 * var(--pu)));
+}
+.post-open-title {
+  margin-top: calc(6 * var(--pu));
+  font-size: max(1.25rem, calc(30 * var(--pu)));
+  font-weight: 600;
+  line-height: 1.2;
+}
+.post-open-summary {
+  margin-top: calc(14 * var(--pu));
+  font-size: max(0.85rem, calc(17 * var(--pu)));
+  color: var(--muted);
+}
+.post-open-go {
+  margin-top: calc(18 * var(--pu));
+  font-size: max(0.85rem, calc(16 * var(--pu)));
+  color: var(--accent);
+}
+.post-pic {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1200 / 632;
+  object-fit: cover;
+  border: 1px solid var(--line);
+}
+
+@media (max-width: 899px) {
+  .post.is-open::before {
+    inset: 0;
+  }
+  .post-row {
+    padding-block: 0.75rem;
+    font-size: 1rem;
+  }
+  .post-open-body,
+  .post.has-cover .post-open-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.25rem;
+    padding-block: 1.25rem;
+  }
+  .post-open-text {
+    order: 1;
+  }
+  .post-pic {
+    order: 0;
+  }
+  .post-open-title {
+    font-size: 1.5rem;
+  }
+  .post-open-date,
+  .post-open-summary,
+  .post-open-go {
+    font-size: 1rem;
+  }
+}

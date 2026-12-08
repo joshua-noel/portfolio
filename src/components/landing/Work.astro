@@ -1,0 +1,81 @@
+---
+// Five cards in a row, each turned the same way. A card with something public to open is a link (Learn to its own
+// site, in this tab; the rest outside links, which open in a new tab like the contact links); a card without is plain
+// and does nothing. With scripts off the row reads and every link works. src/scripts/landing.js adds the selection
+// (pointer, focus, the round buttons and the arrow keys).
+import type { Project } from "../../lib/landing.ts";
+import Icon from "./Icon.astro";
+
+interface Props {
+  projects: Project[];
+}
+
+const { projects } = Astro.props;
+---
+
+<section id="work" class="work" aria-labelledby="work-title">
+  <div class="work-inner">
+    <h2 id="work-title">Work</h2>
+
+    <ul class="cards">
+      {
+        projects.map((p, i) => {
+          const Tag = p.href ? "a" : "div";
+          return (
+            <li class="card-item" data-i={i}>
+              <Tag
+                class:list={["card", { "is-selected": i === 0 }]}
+                href={p.href}
+                target={p.external ? "_blank" : undefined}
+                rel={p.external ? "noopener noreferrer" : undefined}
+                aria-current={i === 0 ? "true" : undefined}
+              >
+                <span class="card-art">
+                  <Icon name={p.icon} big />
+                </span>
+                <span class="card-text">
+                  <h3 class="card-name">{p.name}</h3>
+                  <span class="card-what">{p.what}</span>
+                  <span class="card-stack">{p.stack}</span>
+                  <span class="card-status">
+                    <span>{p.status}</span>
+                    {p.href && <span aria-hidden="true">↗</span>}
+                  </span>
+                </span>
+              </Tag>
+            </li>
+          );
+        })
+      }
+    </ul>
+
+    <div class="work-text" aria-live="polite">
+      {
+        projects.map((p, i) => (
+          <div class="about" data-about={i} hidden={i !== 0}>
+            <span class="ghost">
+              <Icon name={p.icon} big />
+            </span>
+            <h3>{p.name}</h3>
+            <p>{p.what}</p>
+            <p class="about-stack">
+              {p.stack} · {p.status}
+            </p>
+          </div>
+        ))
+      }
+    </div>
+
+    <div class="controls">
+      <button class="round" type="button" data-step="-1" aria-label="Previous project">
+        <span aria-hidden="true">‹</span>
+      </button>
+      <span class="dashes" aria-hidden="true">
+        {projects.map((_, i) => <i class:list={{ on: i === 0 }} />)}
+      </span>
+      <button class="round" type="button" data-step="1" aria-label="Next project">
+        <span aria-hidden="true">›</span>
+      </button>
+    </div>
+  </div>
+</section>

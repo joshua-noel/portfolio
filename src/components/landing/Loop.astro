@@ -1,0 +1,76 @@
+---
+// The splash drawing: think, do, learn. A whiteboard (Think), a toolbox (Do) and a bookcase (Learn), joined by three
+// thin curved arrows, in one 860 x 800 picture that scales with the page. The drawings are decoration: the words
+// beside the heading are the links a keyboard and a screen reader meet; a drawing is a second way in for a pointer
+// (so it is out of the tab order and hidden from assistive technology). Without `learn`, the bookcase is not a link.
+import { ART } from "../../lib/landing-art.ts";
+
+interface Props {
+  think: string;
+  doIt: string;
+  learn?: string;
+}
+
+const { think, doIt, learn } = Astro.props;
+
+const cx = 430;
+const cy = 410;
+const R = 292;
+const point = (degrees: number): string =>
+  [
+    cx + R * Math.cos((degrees * Math.PI) / 180),
+    cy + R * Math.sin((degrees * Math.PI) / 180),
+  ]
+    .map((n) => n.toFixed(1))
+    .join(" ");
+const arc = (from: number, to: number): string =>
+  `M${point(from)}A${R} ${R} 0 0 1 ${point(to)}`;
+const arcs = [arc(-52, -8), arc(79, 101), arc(188, 232)];
+
+// Where each drawing stands in the picture, and how wide.
+const drawings = [
+  { k: "do", art: ART.do, x: 275, y: 8, w: 310, href: doIt },
+  { k: "learn", art: ART.learn, x: 548, y: 396, w: 300, href: learn },
+  { k: "think", art: ART.think, x: 6, y: 470, w: 340, href: think },
+].map((d) => {
+  const [, , vw, vh] = d.art.viewBox.split(" ").map(Number);
+  return { ...d, h: (d.w * vh!) / vw! };
+});
+---
+
+<svg class="loop" viewBox="0 0 860 800" aria-hidden="true" focusable="false">
+  <defs>
+    <marker
+      id="loop-head"
+      markerWidth="12"
+      markerHeight="12"
+      refX="8"
+      refY="6"
+      orient="auto"
+      markerUnits="userSpaceOnUse"
+    >
+      <path d="M2 2L8 6 2 10" class="head"></path>
+    </marker>
+  </defs>
+  <g class="arcs">
+    {arcs.map((d) => <path d={d} marker-end="url(#loop-head)" />)}
+  </g>
+  {
+    drawings.map((d) => {
+      const picture = (
+        <svg x={d.x} y={d.y} width={d.w} height={d.h} viewBox={d.art.viewBox}>
+          <Fragment set:html={d.art.body} />
+        </svg>
+      );
+      return d.href ? (
+        <a class="art" data-k={d.k} href={d.href} tabindex="-1">
+          {picture}
+        </a>
+      ) : (
+        <g class="art" data-k={d.k}>
+          {picture}
+        </g>
+      );
+    })
+  }
+</svg>

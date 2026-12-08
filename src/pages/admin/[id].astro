@@ -19,6 +19,7 @@ const postData = JSON.stringify({
   id: post.id,
   body_md: post.body_md,
   cover_image: post.cover_image,
+  cover_light: post.cover_light,
   status: post.status,
 })
   .replace(/</g, "\\u003c")
@@ -100,6 +101,50 @@ const postData = JSON.stringify({
         alt=""
         hidden={!post.cover_image}
       />
+    </div>
+
+    <div class="field" role="group" aria-labelledby="light-label">
+      <span id="light-label">Light version of the cover</span>
+      <div class="admin-actions">
+        <input type="file" id="cover-light-file" accept="image/*" hidden />
+        <button type="button" id="cover-light-pick" disabled={!post.cover_image}
+          >Choose light version</button
+        >
+        <button
+          type="button"
+          class="button"
+          id="cover-light-clear"
+          hidden={!post.cover_light}>Remove</button
+        >
+      </div>
+      <img
+        class="cover-preview"
+        id="cover-light-preview"
+        src={post.cover_light ? `/uploads/${post.cover_light}` : ""}
+        alt=""
+        hidden={!post.cover_light}
+      />
+      <span class="hint">
+        Optional. Visitors in the light theme see this picture in place of the cover; with
+        none, everyone sees the cover.
+      </span>
+    </div>
+
+    <div class="field" role="group" aria-labelledby="body-light-label">
+      <span id="body-light-label">Light version of a picture in the text</span>
+      <div class="admin-actions">
+        <select id="body-light-target" aria-label="Picture"></select>
+        <input type="file" id="body-light-file" accept="image/*" hidden />
+        <button type="button" id="body-light-pick">Choose light version</button>
+        <button type="button" class="button" id="body-light-clear" hidden>Remove</button>
+      </div>
+      <img class="cover-preview" id="body-light-preview" alt="" hidden />
+      <span class="hint" id="body-light-hint">
+        Pick the picture (it starts on the one you added last; a small copy of it shows
+        below), then its light version. By hand, in Markdown: <code
+          >![text](/uploads/dark.webp#light=/uploads/light.webp)</code
+        >.
+      </span>
     </div>
 
     <div

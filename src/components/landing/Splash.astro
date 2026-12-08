@@ -1,0 +1,36 @@
+---
+import Loop from "./Loop.astro";
+
+interface Props {
+  /** Learn's address, or nothing while Learn is hidden: then its word and its drawing are not links. */
+  learn?: string;
+}
+
+const { learn } = Astro.props;
+---
+
+<section class="hero" id="top">
+  <div class="hero-grid">
+    <div class="hero-text">
+      <h1>Joshua Noel</h1>
+      <p class="tdl">
+        <a data-k="think" href="#writing">Think.</a>{" "}
+        <a data-k="do" href="#work">Do.</a>{" "}
+        {
+          learn ? (
+            <a data-k="learn" href={learn}>
+              Learn.
+            </a>
+          ) : (
+            <span data-k="learn">Learn.</span>
+          )
+        }
+      </p>
+      <div class="hero-actions">
+        <a class="cta cta-primary" href="#contact">Get in touch</a>
+        <a class="cta" href="#work">See my work</a>
+      </div>
+    </div>
+    <Loop think="#writing" doIt="#work" learn={learn} />
+  </div>
+</section>

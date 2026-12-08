@@ -28,6 +28,9 @@
   --on-accent: #14131a;
   --focus: #a5a8f6;
   --code-bg: #151418;
+  /* A brand logo is drawn in plain white (dark theme) or plain black (light theme), as the companies ask:
+     never tinted by --fg, never dimmed. Only the contact items of the landing page use it. */
+  --logo: #ffffff;
 
   /* Diagram hues. Each course gives them a meaning in its course.md. The sixth
      is a green; a course that uses one hue for failing, hostile or wasted
@@ -68,6 +71,7 @@
   --on-accent: #ffffff;
   --focus: #4547c7;
   --code-bg: #f6f6f8;
+  --logo: #000000;
 
   --c1: #b0431f;
   --c2: #0b6f64;

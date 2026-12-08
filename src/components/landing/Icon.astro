@@ -1,0 +1,21 @@
+---
+// One of our own drawings (src/lib/landing-icons.ts): a stroke in the text colour of where it stands. `big` also
+// shows the quieter second layer (the "x" and "d" groups), which only reads at card size.
+import { ICONS, type IconName } from "../../lib/landing-icons.ts";
+
+interface Props {
+  name: IconName;
+  big?: boolean;
+}
+
+const { name, big = false } = Astro.props;
+---
+
+<svg
+  class:list={["ic", { big }]}
+  viewBox="0 0 120 120"
+  aria-hidden="true"
+  focusable="false"
+>
+  <Fragment set:html={ICONS[name]} />
+</svg>

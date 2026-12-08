@@ -1,0 +1,64 @@
+---
+// A list of posts: every post a row (title left, date right, hairline between), one row open (the date, the title,
+// the summary, "Read the post" and the cover picture). The newest is open at first. Each row is a link to its post, so
+// with scripts off the list reads and every link works; src/scripts/post-list.js lets a click on another row open
+// that one in place. The landing page's Writing panel and the blog's index both use this.
+import { formatDate, isoDate } from "../lib/format.ts";
+import type { PostSummary } from "../lib/posts.ts";
+import PostPicture from "./PostPicture.astro";
+import "../styles/posts.css";
+
+interface Props {
+  posts: PostSummary[];
+  /** What a post's address starts with: the blog's address on the landing page, nothing on the blog itself. */
+  base: string;
+}
+
+const { posts, base } = Astro.props;
+---
+
+<div class="posts">
+  {
+    posts.map((post, i) => (
+      <a
+        class:list={[
+          "post",
+          { "is-open": i === 0, "has-cover": Boolean(post.cover_image) },
+        ]}
+        href={`${base}/${post.slug}`}
+      >
+        <span class="post-row">
+          <span class="post-title">{post.title}</span>
+          <time class="post-date" datetime={isoDate(post.published_at)}>
+            {formatDate(post.published_at)}
+          </time>
+        </span>
+        <span class="post-open">
+          <span class="post-open-inner">
+            <span class="post-open-body">
+              <span class="post-open-text">
+                <time class="post-open-date" datetime={isoDate(post.published_at)}>
+                  {formatDate(post.published_at)}
+                </time>
+                <span class="post-open-title">{post.title}</span>
+                {post.summary && <span class="post-open-summary">{post.summary}</span>}
+                <span class="post-open-go">Read the post</span>
+              </span>
+              {post.cover_image && (
+                <PostPicture
+                  name={post.cover_image}
+                  light={post.cover_light}
+                  class="post-pic"
+                  lazy
+                />
+              )}
+            </span>
+          </span>
+        </span>
+      </a>
+    ))
+  }
+</div>
+<script>
+  import "../scripts/post-list.js";
+</script>

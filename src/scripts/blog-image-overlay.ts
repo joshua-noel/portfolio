@@ -14,7 +14,7 @@ const LABEL = "View image full screen";
 
 // Without the dialog element (browsers before 2022) nothing is enhanced and the
 // post reads as it always did. A named anchor (<a> with no href) is not a link.
-const images =
+const candidates =
   typeof HTMLDialogElement === "function" && "showModal" in HTMLDialogElement.prototype
     ? Array.from(
         document.querySelectorAll<HTMLImageElement>(
@@ -22,6 +22,12 @@ const images =
         ),
       ).filter((img) => !img.closest("a[href]"))
     : [];
+
+// A picture with a light version is two <img> elements, and one of them is hidden (display: none, by the site's
+// theme). Only the one that shows is a picture of the post: the list is made each time it is wanted, so it follows
+// the theme button, and the count says 2 of 2 for two pictures that each have a light version.
+const pictures = (): HTMLImageElement[] =>
+  candidates.filter((img) => img.getClientRects().length > 0);
 
 let dialog: HTMLDialogElement | undefined;
 let shown: HTMLImageElement | undefined;
@@ -44,13 +50,17 @@ function show(source: HTMLImageElement): void {
   // The caption below carries the text and announces it when the image changes.
   view.alt = "";
   caption.textContent = source.alt;
-  if (count) count.textContent = `${images.indexOf(source) + 1} of ${images.length}`;
+  if (count) {
+    const all = pictures();
+    count.textContent = `${all.indexOf(source) + 1} of ${all.length}`;
+  }
 }
 
 function step(by: number): void {
   if (!shown) return;
-  const at = images.indexOf(shown);
-  show(images[(at + by + images.length) % images.length]!);
+  const all = pictures();
+  const at = all.indexOf(shown);
+  show(all[(at + by + all.length) % all.length]!);
 }
 
 function create(): HTMLDialogElement {
@@ -76,7 +86,7 @@ function create(): HTMLDialogElement {
   close.autofocus = true;
   close.addEventListener("click", () => el.close());
 
-  if (images.length > 1) {
+  if (pictures().length > 1) {
     const previous = button("Previous", "previous");
     const next = button("Next", "next");
     count = document.createElement("span");
@@ -96,7 +106,7 @@ function create(): HTMLDialogElement {
     if (event.target === el) el.close();
   });
   el.addEventListener("keydown", (event) => {
-    if (images.length < 2 || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (pictures().length < 2 || event.altKey || event.ctrlKey || event.metaKey) return;
     if (event.key === "ArrowLeft") step(-1);
     else if (event.key === "ArrowRight") step(1);
     else return;
@@ -119,7 +129,7 @@ function open(source: HTMLImageElement): void {
   dialog.showModal();
 }
 
-for (const img of images) {
+for (const img of candidates) {
   const alt = img.alt.trim();
   img.classList.add("image-zoomable");
   img.tabIndex = 0;

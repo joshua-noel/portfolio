@@ -1,0 +1,37 @@
+---
+// Five items like bricks: three above, two below set in by half a step. Each is a link with its picture, its name and
+// its detail. A brand logo is a fixed shape in plain white or black (--logo): nothing dims, tints or alters it.
+import { CONTACTS } from "../../lib/landing.ts";
+import { LOGOS } from "../../lib/landing-icons.ts";
+import Icon from "./Icon.astro";
+---
+
+<section id="contact" class="contact" aria-label="Contact">
+  <div class="contact-inner">
+    <p class="contact-line">Get in contact with me</p>
+    <div class="bricks">
+      {
+        CONTACTS.map((c) => (
+          <a
+            class="brick"
+            href={c.href}
+            target={c.external ? "_blank" : undefined}
+            rel={c.external ? "noopener noreferrer" : undefined}
+          >
+            <span class="brick-pic" aria-hidden="true">
+              {"logo" in c.picture ? (
+                <svg class="logo" viewBox="0 0 24 24" focusable="false">
+                  <path d={LOGOS[c.picture.logo]} />
+                </svg>
+              ) : (
+                <Icon name={c.picture.icon} big />
+              )}
+            </span>
+            <span class="brick-name">{c.name}</span>
+            <span class="brick-detail">{c.detail}</span>
+          </a>
+        ))
+      }
+    </div>
+  </div>
+</section>

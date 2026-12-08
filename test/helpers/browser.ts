@@ -333,6 +333,28 @@ export class Page {
     await this.send("Input.dispatchKeyEvent", { type: "keyUp", ...base });
   }
 
+  /** Types text, a key at a time, into whatever has the focus. */
+  async type(text: string): Promise<void> {
+    for (const ch of text) {
+      const base = { key: ch, code: `Key${ch.toUpperCase()}`, text: ch };
+      await this.send("Input.dispatchKeyEvent", { type: "keyDown", ...base });
+      await this.send("Input.dispatchKeyEvent", { type: "keyUp", key: ch });
+    }
+  }
+
+  /** Chooses files for a file input, as the person would in the picker. */
+  async setFiles(selector: string, files: string[]): Promise<void> {
+    const { root } = (await this.send("DOM.getDocument", { depth: 0 })) as {
+      root: { nodeId: number };
+    };
+    const { nodeId } = (await this.send("DOM.querySelector", {
+      nodeId: root.nodeId,
+      selector,
+    })) as { nodeId: number };
+    if (!nodeId) throw new Error(`no element matches ${selector}`);
+    await this.send("DOM.setFileInputFiles", { nodeId, files });
+  }
+
   /** Runs `source` in every document this page loads from now on, before any of its own scripts. */
   async onNewDocument(source: string): Promise<void> {
     await this.send("Page.addScriptToEvaluateOnNewDocument", { source });
