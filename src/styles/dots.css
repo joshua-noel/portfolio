@@ -3,15 +3,29 @@
    ============================================================ */
 
 /* Behind the page, as the window's own picture: fixed, so the page scrolls over it. The dots near the pointer
-   (src/scripts/dots.js) are drawn on the canvas over it: they grow and brighten, nothing else. */
+   (src/scripts/dots.js) are drawn on the canvas over it: they grow and brighten, nothing else. The canvas is a
+   square the size of the dots' reach (12 cells of 40 px), which the script moves over the pointer. */
 .dot-grid,
 .dot-near {
   position: fixed;
+  z-index: -1;
+  pointer-events: none;
+}
+.dot-grid {
   inset: 0;
   width: 100%;
   height: 100%;
-  z-index: -1;
-  pointer-events: none;
+}
+/* `:root` outranks the page's own `body.public > * { width: 100% }`. */
+:root .dot-near {
+  left: 0;
+  top: 0;
+  width: 480px;
+  height: 480px;
+  will-change: transform;
+}
+.dot-near.is-away {
+  visibility: hidden;
 }
 .dot-grid circle {
   fill: color-mix(in srgb, var(--fg) 15%, transparent);
