@@ -846,6 +846,61 @@ test(
 );
 
 test(
+  "the dots near the pointer are drawn on a small square that follows the pointer along the grid, and nothing is drawn while it rests",
+  { skip: NO_BROWSER },
+  async () => {
+    // A canvas as big as the window, redrawn at every pointer move, makes a browser without graphics
+    // acceleration redraw the whole window each time; the square is only as big as the dots' reach.
+    for (const [path, host] of [
+      ["/", "site.test"],
+      ["/", "blog.test"],
+    ] as const) {
+      const page = await pageAt(`http://${host}${path}`);
+      try {
+        const square = `(() => { const r = document.querySelector(".dot-near").getBoundingClientRect(); return { left: r.left, top: r.top, width: r.width, height: r.height, away: getComputedStyle(document.querySelector(".dot-near")).visibility === "hidden" }; })()`;
+        const start = await page.evaluate<{ width: number; height: number; away: boolean }>(square);
+        assert.ok(start.width <= 480 && start.height <= 480, `${host}: the square is ${start.width} x ${start.height}`);
+        assert.equal(start.away, true, `${host}: nothing is shown before the pointer comes`);
+
+        await page.moveTo(700, 400);
+        await page.waitFor(
+          `getComputedStyle(document.querySelector(".dot-near")).visibility !== "hidden"`,
+          `${host}: the dots appear`,
+        );
+        const near = await page.evaluate<{ left: number; top: number; width: number; height: number }>(square);
+        assert.equal(near.left % 40, 0, "the square starts on a cell of the grid");
+        assert.equal(near.top % 40, 0);
+        assert.ok(near.left <= 700 - 230 + 40 && near.left + near.width >= 700 + 230 - 40, "every dot within reach is inside the square, across");
+        assert.ok(near.top <= 400 - 230 + 40 && near.top + near.height >= 400 + 230 - 40, "every dot within reach is inside the square, down");
+        assert.ok(
+          await page.evaluate<boolean>(
+            `(() => { const c = document.querySelector(".dot-near"); const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < d.length; i += 4) if (d[i]) return true; return false; })()`,
+          ),
+          "dots are drawn",
+        );
+
+        // The pointer rests: nothing more is drawn (no loop runs).
+        await page.evaluate(
+          `(() => { window.__draws = 0; const clear = CanvasRenderingContext2D.prototype.clearRect; CanvasRenderingContext2D.prototype.clearRect = function (...a) { window.__draws++; return clear.apply(this, a); }; })()`,
+        );
+        await page.moveTo(704, 402);
+        await page.waitFor("window.__draws > 0", `${host}: the move is drawn`);
+        assert.equal(
+          await page.evaluate<boolean>(
+            `new Promise((r) => { const n = window.__draws; setTimeout(() => r(window.__draws === n), 400); })`,
+          ),
+          true,
+          `${host}: drawing stops when the pointer rests`,
+        );
+        assert.deepEqual(page.errors, []);
+      } finally {
+        await page.close();
+      }
+    }
+  },
+);
+
+test(
   "with scripts off the first post is open, the cards show their stack and every card with a link is one",
   { skip: NO_BROWSER },
   async () => {

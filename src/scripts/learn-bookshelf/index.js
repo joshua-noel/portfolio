@@ -238,6 +238,31 @@ if (shelf) {
       return best;
     }
 
+    // A browser that draws on the processor (graphics acceleration off, or a weak card) redraws all the
+    // turned books at every frame of a move, and a move of 0.7 s becomes a few jerks. The page does not
+    // ask which card the browser has: it times the frames of a move, and if they are slower than about
+    // 30 per second it shortens the move to 0.2 s (`is-lite`), so that it is a few frames and not a
+    // slow drag. With a fast browser the frames are 17 ms or less and this never happens.
+    const SLOW_FRAME = 28;
+    let slow = false;
+    let watching = false;
+    function watchMove() {
+      if (slow || watching || first || reduced.matches) return;
+      watching = true;
+      const stamps = [];
+      const tick = (now) => {
+        stamps.push(now);
+        if (stamps.length < 6 && !document.hidden) return requestAnimationFrame(tick);
+        watching = false;
+        const gaps = stamps.slice(1).map((t, i) => t - stamps[i]).sort((a, b) => a - b);
+        if (stamps.length === 6 && gaps[Math.floor(gaps.length / 2)] > SLOW_FRAME) {
+          slow = true;
+          stage.classList.add("is-lite");
+        }
+      };
+      requestAnimationFrame(tick);
+    }
+
     let focusAfter = false;
     function select(slot) {
       const next = mod(slot, N());
@@ -246,6 +271,7 @@ if (shelf) {
       pos = next;
       if (open && mod(pos, n) !== was) close(false);
       layout();
+      watchMove();
       const at = mod(pos, n);
       if (status) status.textContent = `${items[at].dataset.index * 1 + 1} of ${n}: ${items[at].querySelector(".d-title")?.textContent ?? ""}`;
       if (focusAfter) buttons[at].focus({ preventScroll: true });
